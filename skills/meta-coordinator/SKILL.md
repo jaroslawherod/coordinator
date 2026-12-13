@@ -68,10 +68,11 @@ Needs you: Mobile: question waits in its tab.
 - The reply has no Markdown headings and no `Detail:` path. Give a path only
   when the user asks for one.
 - A `Needs you:` line comes last, one for each open ask, and only when
-  something waits. A child's question is the helper's pointer, "Mobile:
-  question waits in its tab.", with no ask text. Only a question you own
+  something waits. A child's question, or any ask a child or its delegate
+  already holds, is the helper's pointer, "Mobile: question waits in its
+  tab.", with no ask text. Only a question you own
   ends in "?". The inbox records a question it sees in your reply, so a
-  child's ask in your words would be answered twice.
+  child's ask in your words would sit in two inboxes.
 - Never relay a child's full report. The user asks "more on <domain>" or
   reads the child's session.
 
@@ -126,9 +127,18 @@ inbox:
    own inbox.
 3. **Synthesize high-context / cross-domain judgment calls:** When a choice
    crosses multiple domains, shifts portfolio priority, changes cross-repo
-   contracts, or requires trade-off framing across workstreams, absorb duplicate
-   child questions and record **one** self-contained synthesized ask in your
-   own inbox (keeping open synthesized asks at or below `max_asks`, default `5`).
+   contracts, or requires trade-off framing across workstreams, have each
+   child that holds the ask close its item first, with a reason that names
+   your tab. Then record **one** self-contained synthesized ask in your own
+   inbox (keeping open synthesized asks at or below `max_asks`, default `5`).
+   Until every such child has closed its item, record nothing, and point your
+   Needs-you line to the child's tab.
+
+Before you record any question or task, run `scripts/fleet_status.py <domain>`
+for each child. It lists the text of every question and task that child's
+coordinator and delegates hold. If one of them already holds the ask, record
+nothing, and name that child's tab in your Needs-you line. When a record comes
+back "Not recorded" and names another tab, do the same.
 
 ## Authority split
 

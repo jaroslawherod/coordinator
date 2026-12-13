@@ -64,8 +64,7 @@ the tab and do not send again.
    comment the brief leaves open is closed before anything is added after it.
    It also adds, once, a line saying that Claude Code's permission check
    stops at a shell command it cannot fully parse, so the delegate runs one
-   literal command per shell call. It refuses a `--cwd` that is a repo's main
-   checkout rather than a linked worktree; a folder outside Git is fine.
+   literal command per shell call.
    When Git
    does not ignore `.scratch/` in the worktree, it adds it to the repo's
    `info/exclude`. Pick the model for each task from its

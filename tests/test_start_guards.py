@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 import unittest
 
 from tests.helpers import COORD_SCRIPTS, Sandbox, add_script_paths, make_terminal
@@ -40,36 +39,6 @@ class TestStartGuards(unittest.TestCase):
         self.assertIn("d1 already holds a slot", again.stdout)
         another = check("--starting", "d2")
         self.assertEqual(another.returncode, 1, another.stdout + another.stderr)
-
-    def test_delegate_start_refuses_a_main_checkout_but_not_a_worktree_or_a_plain_folder(self):
-        repo = self.sb.root / "repo"
-        subprocess.run(["git", "init", "-q", "-b", "main", str(repo)], check=True)
-        subprocess.run(["git", "-C", str(repo), "-c", "user.email=t@e.com", "-c", "user.name=T", "commit", "-q",
-                        "--allow-empty", "-m", "init"], check=True)
-        worktree = self.sb.root / "worktrees" / "repo" / "task"
-        subprocess.run(["git", "-C", str(repo), "worktree", "add", "-q", "-b", "task", str(worktree)], check=True)
-        plain = self.sb.root / "notes-folder"
-        plain.mkdir()
-        (repo / "sub").mkdir()
-        self.assertTrue(delegate_start.main_checkout(str(repo)))
-        self.assertTrue(delegate_start.main_checkout(str(repo / "sub")))
-        self.assertFalse(delegate_start.main_checkout(str(worktree)))
-        self.assertFalse(delegate_start.main_checkout(str(plain)))
-
-        brief = self.sb.root / "BRIEF.md"
-        brief.write_text("# Brief\n")
-        coordinator = json.dumps(make_terminal("t1", None, "demo", "done", role="coordinator"))
-        listed = json.dumps({"terminals": [{"address": "t1", "agent": "claude-code", "status": {"state": "done"}}]})
-        self.sb.write_stub("hc", f"""case "$1" in
-  ls) echo '{listed}' ;;
-  get) echo '{coordinator}' ;;
-esac
-""")
-        res = self.sb.run_script(COORD_SCRIPTS / "delegate_start.py", "d1", "--task", "t", "--cwd", str(repo),
-                                 "--brief", str(brief), "--model", "sonnet", env_extra={"HC_TERMINAL_ID": "t1"})
-        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
-        self.assertIn("main checkout", res.stderr)
-        self.assertIn("worktree add", res.stderr)
 
     def test_the_shell_commands_line_goes_before_the_report_heading_once(self):
         line = delegate_start.SHELL_COMMANDS_LINE

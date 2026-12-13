@@ -16,9 +16,7 @@ gets brief.md's Report section appended, with your terminal's address in it and 
 the entries for headings the brief already has. A code block or HTML comment
 the brief leaves open is closed before anything is added after it. It
 also adds, once, a line on the shell commands Claude Code's permission check
-stops at, before the brief's Report heading or at its end. A new delegate's
---cwd may not be a repo's main checkout: create a linked worktree for it. A
-folder outside Git is allowed. With
+stops at, before the brief's Report heading or at its end. With
 --resume it starts that existing session again and sends nothing: use it
 for a delegate whose terminal is gone, with the session id from its backlog
 handle. A delegate ended with delegate_end.py comes back with
@@ -178,14 +176,6 @@ def add_shell_commands_line(brief: str) -> bool:
     return True
 
 
-def main_checkout(cwd: str) -> bool:
-    """cwd is in a repo's main working tree, not in a linked worktree."""
-    git_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-dir")
-    common_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    in_work_tree = fleet.git(cwd, "rev-parse", "--is-inside-work-tree") == "true"
-    return in_work_tree and bool(git_dir) and git_dir == common_dir
-
-
 def keep_scratch_out_of_git(cwd: str) -> bool:
     """Make Git ignore the .scratch folder that holds a delegate's brief and report. True when it changed.
 
@@ -228,9 +218,6 @@ def main() -> int:
             raise CheckError(f"no folder at {cwd}")
         if brief and not os.path.isfile(brief):
             raise CheckError(f"no brief at {brief}")
-        if not args.resume and main_checkout(cwd):
-            raise CheckError(f"{cwd} is a repo's main checkout. A delegate works in a linked worktree of its own: "
-                             f"create one with `git -C {cwd} worktree add <path> -b <branch>` and pass it as --cwd")
         if keep_scratch_out_of_git(cwd):
             print(f"Git did not ignore .scratch/ in {cwd}, so it was added to the repo's info/exclude")
         if fleet.find_agent(herd.agents, args.name):

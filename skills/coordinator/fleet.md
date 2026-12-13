@@ -67,6 +67,9 @@ the tab and do not send again.
    of that section. Any other brief gets brief.md's Report section appended,
    without the entries for headings the brief already has. A code block or HTML
    comment the brief leaves open is closed before anything is added after it.
+   It also adds, once, a line saying that Claude Code's permission check
+   stops at a shell command it cannot fully parse, so the delegate runs one
+   literal command per shell call.
    When Git
    does not ignore `.scratch/` in the worktree, it adds it to the repo's
    `info/exclude`. Pick the model for each task from its

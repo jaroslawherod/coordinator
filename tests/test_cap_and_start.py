@@ -7,6 +7,7 @@ import unittest
 from tests.helpers import COORD_SCRIPTS, Sandbox, add_script_paths, make_terminal
 
 add_script_paths()
+import delegate_start  # noqa: E402
 import watch_agents  # noqa: E402
 
 
@@ -142,7 +143,7 @@ esac
         self.assertIn(f"--label fleet.brief={brief.resolve()}", run_log.read_text())
         written = brief.read_text()
         self.assertTrue(written.startswith("# Brief\n"), written)
-        self.assertIn("~~~~text\n## Findings\n~~~~\n\n## Report\n", written)
+        self.assertIn(f"~~~~text\n## Findings\n~~~~\n\n{delegate_start.SHELL_COMMANDS_LINE}\n\n## Report\n", written)
         self.assertIn("`## Findings`", written)
         self.assertIn("`## Issues filed`", written)
         self.assertEqual(written.count("## Questions for the user"), 1, written)

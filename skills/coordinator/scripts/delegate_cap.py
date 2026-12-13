@@ -22,7 +22,10 @@ background tasks it started still run.
 
 Sending to a delegate that is already working leaves the count unchanged,
 so it is allowed even at the cap. So is sending to one that settled less
-than three minutes ago, whose slot is held for its coordinator.
+than three minutes ago, whose slot is held for its coordinator. A start
+whose delegate already holds a slot from an allowed --starting or
+--resuming check under the same name, as when delegate_start.py follows
+such a check, uses that slot.
 
 The global limit, max_global_working_delegates, counts every domain's
 working delegates. Coordinators refused at it wait in one line, which
@@ -134,6 +137,7 @@ def main() -> int:
     step = f"sending {args.to} work" if args.to else "starting a delegate"
     not_sent = " NOT SENT." if args.send is not None else ""
     target_is_working = target is not None and any(member["agent"] is target for member in working)
+    starting = args.starting or args.resuming
 
     with slot_queue.log_lock():
         now = time.time()
@@ -146,6 +150,8 @@ def main() -> int:
             entry["resuming"] = args.resuming
         counts = f"{count} of {cap_limit} working ({slots.occupied} of {global_limit} globally)"
         keeps_its_slot = target is not None and slots.holds_slot_for(domain, target)
+        own_hold = slots.held.get(starting) or {}
+        start_holds_its_slot = own_hold.get("domain") == domain and own_hold.get("reason") == "start allowed"
         if target_is_working or keeps_its_slot:
             why = "is already one of them" if target_is_working else "settled moments ago and keeps its slot for you"
             print(f"ALLOWED  {coordinator}: {counts}; {args.to} {why}")
@@ -155,6 +161,10 @@ def main() -> int:
             print(f"REFUSED  {coordinator}: {count} of {cap_limit} working;{not_sent} queue {step} in Open until one settles")
             record(dict(entry, decision="refused: cap"))
             allowed = False
+        elif start_holds_its_slot:
+            print(f"ALLOWED  {coordinator}: {counts}; {starting} already holds a slot from an allowed start")
+            record(dict(entry, decision="allowed", adds=False))
+            allowed = True
         elif not slots.may_add(domain):
             head = f"{coordinator}: {slots.occupied} of {global_limit} working globally ({count} of {cap_limit} in {domain})"
             text, decision = refused_globally(slots, domain, head, step, not_sent)

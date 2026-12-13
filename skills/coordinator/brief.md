@@ -5,8 +5,9 @@ its work against. Put it at `<worktree>/.scratch/BRIEF.md` for repo work,
 or at `<notes_dir>/briefs/<agent>/BRIEF.md` when the domain has no repo.
 `delegate_start.py` makes Git ignore `.scratch/`, adds any of the three
 report headings the brief lacks (to the end of its own "Report" section, or
-else by appending the Report section below), and starts the delegate with one
-line: "Read `<path>` and do what it says."
+else by appending the Report section below), adds once a line on the shell
+commands Claude Code's permission check stops at, and starts the delegate
+with one line: "Read `<path>` and do what it says."
 
 Fill every heading. Quote the user where they decided something, so the
 delegate neither asks again nor widens it.

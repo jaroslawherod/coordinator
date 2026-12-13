@@ -30,7 +30,10 @@ Urgent events:
   ask <agent> <count> · <text>   its inbox holds more questions and tasks for the user
   gone <agent>                   no live terminal runs it any more
   unknown <agent>                its terminal has reported no status for 5 minutes
-                                 with the Mac awake
+                                 with the Mac awake. A delegate that has not
+                                 worked yet while its agent runs, as during its
+                                 SessionStart hooks, is starting, and prints
+                                 this after 15 minutes instead.
   settled <agent> idle|done      finished a turn. A compaction while idle is
                                  not a turn and prints nothing.
   settled <agent> blocked        stopped on a dialog or a question

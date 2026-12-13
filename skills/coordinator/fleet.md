@@ -122,8 +122,9 @@ the tab and do not send again.
   lines. Urgent events wake you within 15 seconds of being seen: a new ask,
   a delegate that finished a turn (`settled … idle|done`), a blocked,
   errored or gone delegate, an `unknown` one whose terminal has reported no
-  status for 5 minutes, a merged or closed PR, failed checks, a merge
-  conflict, requested changes, and a `--pr` that GitHub cannot find. A
+  status for 5 minutes, or 15 while it starts (no turn yet, its agent
+  running), a merged or closed PR, failed checks, a merge conflict,
+  requested changes, and a `--pr` that GitHub cannot find. A
   `checks success` line needs a finished check on the PR's own code:
   `pull_request_target` runs alone, which are all a PR has right after a
   push or while it conflicts with its base, leave its checks pending. Other events wait until 10

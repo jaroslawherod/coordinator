@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 
 from fleet import parse_time
+from pr_checks import NOT_STARTED, UNFINISHED, checks_state
 
 
 def waits_on(pr: dict, open_branches: dict[str, int]) -> tuple[str, str, str, dt.datetime | None]:
@@ -13,7 +14,7 @@ def waits_on(pr: dict, open_branches: dict[str, int]) -> tuple[str, str, str, dt
     open_branches maps each open pull request's branch to its number.
     """
     last_commit = ((pr.get("commits") or {}).get("nodes") or [{}])[0].get("commit", {})
-    checks = (last_commit.get("statusCheckRollup") or {}).get("state")
+    checks = checks_state(last_commit.get("statusCheckRollup"))
     committed = last_commit.get("committedDate") or ""
     opened = ("opened", parse_time(pr["createdAt"]))
     last_commit_at = ("last commit", parse_time(committed)) if committed else opened
@@ -48,8 +49,10 @@ def waits_on(pr: dict, open_branches: dict[str, int]) -> tuple[str, str, str, dt
         return ("the fleet", "changes requested", "asked", parse_time(max(r["submittedAt"] for r in asked_for_changes)))
     if pr["reviewDecision"] == "CHANGES_REQUESTED":
         return ("the fleet", "changes requested", *opened)
-    if checks in ("PENDING", "EXPECTED"):
+    if checks in UNFINISHED:
         return ("CI", "checks running", *last_commit_at)
+    if checks == NOT_STARTED:
+        return ("CI", "checks not started", *last_commit_at)
     if pr.get("baseRefName") in open_branches:
         return ("another pull request", f"stacked on #{open_branches[pr['baseRefName']]}", *opened)
     if pr["reviewDecision"] == "REVIEW_REQUIRED":
@@ -58,4 +61,6 @@ def waits_on(pr: dict, open_branches: dict[str, int]) -> tuple[str, str, str, dt
         return ("a reviewer", "first review", *ready)
     if pr["reviewDecision"] == "APPROVED" and not person_approvals and pr["reviewRequests"]["totalCount"]:
         return ("the user", "approved by a bot only, people still requested", *approved)
+    if checks is None:
+        return ("the user", "ready to merge, no checks reported", *approved)
     return ("the user", "ready to merge", *approved)

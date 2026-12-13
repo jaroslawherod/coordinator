@@ -18,7 +18,7 @@ ALIVE_SECONDS = 600
 BLIND_SECONDS = 900
 OWNER_GONE_SECONDS = AGENT_POLL_SECONDS
 NAME_UNKNOWN_SECONDS = AGENT_POLL_SECONDS
-URGENT = re.compile(r"^(ask|gone|unknown|owner|slot free|pr \S+ (merged|closed|checks failure|review changes_requested|not found))"
+URGENT = re.compile(r"^(ask|gone|unknown|owner|slot free|pr \S+ (merged|closed|checks failure|merge conflict|review changes_requested|not found))"
                     r"|^settled \S+ (blocked|error|idle|done)\b")
 STATE_SOURCE = "hc"
 RULE_SECONDS = 20
@@ -43,7 +43,7 @@ from watch_domain import (adopt_earlier_pr, copy_to_same_pr, copy_to_same_termin
 from watch_events import HcEventStream  # noqa: E402
 from watch_lock import take_state_lock  # noqa: E402
 from watch_parent import parent_shell_gone, started_with_trailing_ampersand, tell_owner_it_stopped  # noqa: E402
-from watch_prs import confirm_reviews, ended_lines, pr_events, pr_snapshot  # noqa: E402
+from watch_prs import confirm_reviews, ended_lines, hold_unknown_conflict, pr_events, pr_snapshot  # noqa: E402
 from watch_rules import rule_lines  # noqa: E402
 
 
@@ -335,6 +335,7 @@ def main():
                             events += lines
                             failed = {**opened_failed, **failed}
                     confirm_reviews(prs_seen, now_prs)
+                    hold_unknown_conflict(prs_seen, now_prs)
                     events += pr_events(prs_seen, now_prs)
                     prs_seen = merged(prs_seen, now_prs)
                     copy_to_same_pr(prs_seen, now_prs)

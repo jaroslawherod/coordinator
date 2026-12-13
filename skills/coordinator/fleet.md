@@ -48,6 +48,11 @@ the tab and do not send again.
    use `<parent>/worktrees/<repo>/<name>`, where `<parent>` is the folder
    that holds the repo; fleet-sweep looks there for leftover processes:
    `git -C <repo> worktree add <parent>/worktrees/<repo>/<name> -b <branch> <base>`.
+   Then install the repo's dependencies in the worktree, the way the repo's
+   own docs or lockfile say, so its checks run there: formatter and linter
+   plugins resolve from the worktree's own folder, not the main checkout's.
+   For a pnpm repo that is `pnpm install --frozen-lockfile --offline`,
+   which hardlinks from the pnpm store and costs little disk.
    A domain with no repo skips this; the delegate's folder is the domain's.
 2. Brief: write it from brief.md into the worktree's `.scratch/BRIEF.md`.
 3. Start it:

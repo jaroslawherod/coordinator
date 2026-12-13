@@ -134,8 +134,8 @@ inbox:
    Until every such child has closed its item, record nothing, and point your
    Needs-you line to the child's tab.
 
-Before you record any question or task, run `scripts/fleet_status.py <domain>`
-for each child. It lists the text of every question and task that child's
+Before you record any question or task, run
+`scripts/fleet_status.py --after-compaction <domain>` for each child. It lists the text of every question and task that child's
 coordinator and delegates hold. If one of them already holds the ask, record
 nothing, and name that child's tab in your Needs-you line. When a record comes
 back "Not recorded" and names another tab, do the same.

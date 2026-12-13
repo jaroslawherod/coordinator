@@ -89,7 +89,9 @@ line. Remote branches stay.
 
 **SAFE process:** a process whose folder was deleted, such as a browser
 daemon or an `expect` session left by a worktree you removed. Stop it by
-PID with `kill <pid>`.
+PID with `kill <pid>`. A process in a deleted folder that a live agent
+session runs, itself or through a parent, such as a coordinator's
+background watcher, is KEEP and names that session.
 
 **SAFE ended-delegate records:** `sweep.py prune-ended` removes each
 record in the coordinator's `<state_dir>/ended/`, from every domain, whose

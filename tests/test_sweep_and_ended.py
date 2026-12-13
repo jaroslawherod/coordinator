@@ -162,6 +162,53 @@ class TestPrsAndEnded(unittest.TestCase):
         self.assertFalse(wt_ahead.exists())
 
 
+class TestProcessesInDeletedWorktrees(unittest.TestCase):
+    def test_process_run_by_a_live_agent_session_is_kept(self):
+        sb = Sandbox()
+        self.addCleanup(sb.cleanup)
+        repo = sb.root / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+        gone = sb.root / "worktrees" / "repo" / "removed-task"
+        sb.write_stub("gh", "echo '[]'\n")
+        sb.write_stub("hc", 'echo \'{"terminals":[]}\'\n')
+        sb.write_stub("lsof", (
+            f"printf 'p4100\\ncPython\\nfcwd\\nn{gone}\\n'\n"
+            f"printf 'p4200\\nchc\\nfcwd\\nn{gone}\\n'\n"
+            f"printf 'p4300\\ncnode\\nfcwd\\nn{gone}\\n'\n"
+        ))
+        sb.write_stub("ps", (
+            "printf '    1     0 /sbin/launchd\\n'\n"
+            "printf ' 4000     1 /usr/local/bin/claude\\n'\n"
+            "printf ' 4050  4000 /bin/bash\\n'\n"
+            "printf ' 4100  4050 Python\\n'\n"
+            "printf ' 4200  4100 hc\\n'\n"
+            "printf ' 4300     1 node\\n'\n"
+        ))
+        res = sb.run_script(SWEEP_SCRIPTS / "sweep.py", "report", str(repo), "--no-sizes")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        rows = {line.split(" process ")[1].split(" ")[0]: line.split()[0]
+                for line in res.stdout.splitlines() if " process " in line}
+        self.assertEqual(rows, {"4100": "KEEP", "4200": "KEEP", "4300": "SAFE"}, res.stdout)
+        self.assertIn("run by live agent process 4000 claude", res.stdout)
+
+    def test_process_with_unknown_ancestors_is_asked_about(self):
+        sb = Sandbox()
+        self.addCleanup(sb.cleanup)
+        repo = sb.root / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "-C", str(repo), "init", "-q", "-b", "main"], check=True)
+        gone = sb.root / "worktrees" / "repo" / "removed-task"
+        sb.write_stub("gh", "echo '[]'\n")
+        sb.write_stub("hc", 'echo \'{"terminals":[]}\'\n')
+        sb.write_stub("lsof", f"printf 'p4300\\ncnode\\nfcwd\\nn{gone}\\n'\n")
+        sb.write_stub("ps", "exit 1\n")
+        res = sb.run_script(SWEEP_SCRIPTS / "sweep.py", "report", str(repo), "--no-sizes")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(any(line.startswith("ASK ") and "process 4300 node" in line for line in res.stdout.splitlines()),
+                        res.stdout)
+
+
 IMPROVEMENTS = """# Coordinator improvements
 
 ## Open

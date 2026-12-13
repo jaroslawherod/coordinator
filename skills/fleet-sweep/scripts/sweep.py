@@ -46,7 +46,7 @@ from diskuse import scratch_rows, simulator_rows, size_mb  # noqa: E402
 from mainsync import fast_forward_row  # noqa: E402
 from parking import park_ignored, split_build_output, unpark  # noqa: E402
 from prs import branch_prs, is_ancestor, merged_heads, pr_summary, pull_requests, run  # noqa: E402
-from live_sessions import live_sessions  # noqa: E402
+from live_sessions import live_agent_over, live_sessions, process_parents  # noqa: E402
 from worktree_match import is_deleted_coordinator_worktree  # noqa: E402
 
 APP_WORKTREE_ROOTS = (
@@ -223,7 +223,9 @@ def checked_out_branches(repo):
     return {branch for _, branch in worktrees(repo)}
 
 
-def orphan_process_rows(procs, repos, known_paths=()):
+def orphan_process_rows(procs, repos, sessions, parents, known_paths=()):
+    """A process in a deleted worktree is SAFE to stop unless a live agent session runs it or one of its
+    ancestors, such as a coordinator's background watcher, or its ancestors are unknown."""
     seen = set()
     template = CONFIG.get("worktree_template") or ""
     for pid, cmd, fd, path in procs:
@@ -231,7 +233,12 @@ def orphan_process_rows(procs, repos, known_paths=()):
             continue
         if is_deleted_coordinator_worktree(path, repos, template, known_paths) and not os.path.exists(path):
             seen.add(pid)
-            yield "SAFE", f"process {pid} {cmd} · runs in deleted folder {path}"
+            row = f"process {pid} {cmd} · runs in deleted folder {path}"
+            if parents is None:
+                yield "ASK", f"{row} · ps failed, so whether a live agent session runs it is unknown"
+                continue
+            agent = live_agent_over(pid, parents, sessions)
+            yield ("KEEP", f"{row} · run by live {agent}") if agent else ("SAFE", row)
 
 
 def known_worktree_paths():
@@ -257,7 +264,7 @@ def report(args):
                 rows.append(moved)
         rows += worktree_rows(repo, bases, prs, sessions, procs, not args.no_sizes, keep)
         rows += scratch_rows(repo)
-    rows += orphan_process_rows(procs, repos, known_worktree_paths())
+    rows += orphan_process_rows(procs, repos, sessions, process_parents(), known_worktree_paths())
     rows += ended_record_rows()
     if args.simulators:
         rows += simulator_rows()

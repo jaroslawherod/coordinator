@@ -3,6 +3,7 @@ The live agent sessions that can hold a worktree: the ones herdr-core runs,
 and the ones a delegate assignment record names for another runtime.
 """
 import os
+import subprocess
 import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "coordinator", "scripts"))
@@ -34,6 +35,7 @@ def herdr_sessions():
         cwd = (terminal.get("foreground") or {}).get("cwd") or terminal.get("cwd")
         sessions.append({
             "address": terminal.get("address") or listed["address"],
+            "pid": (terminal.get("foreground") or {}).get("pid"),
             "name": terminal.get("name") or terminal["address"],
             "tab": labels.get("where") or "no tab",
             "cwd": os.path.realpath(cwd) if cwd else "",
@@ -71,3 +73,38 @@ def live_sessions():
             "inbox": None,
         })
     return sessions
+
+
+def process_parents():
+    """{pid: (parent pid, program)} for every process, from ps, or None when ps fails."""
+    try:
+        listed = subprocess.run(["ps", "-axo", "pid=,ppid=,comm="], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    if listed.returncode != 0:
+        return None
+    parents = {}
+    for line in listed.stdout.splitlines():
+        fields = line.split(None, 2)
+        if len(fields) >= 2 and fields[0].isdigit() and fields[1].isdigit():
+            parents[fields[0]] = (fields[1], fields[2] if len(fields) == 3 else "")
+    return parents
+
+
+def live_agent_over(pid, parents, sessions):
+    """The live agent session that runs pid or one of its ancestors, for a report row, or None.
+
+    An agent session is a live session's process, or a process whose program is an agent program.
+    """
+    sessions_by_pid = {str(s["pid"]): s for s in sessions if s.get("pid")}
+    current, seen = str(pid), set()
+    while current in parents and current not in seen:
+        seen.add(current)
+        parent, program = parents[current]
+        if current in sessions_by_pid:
+            session = sessions_by_pid[current]
+            return f"session {session['name']} in \"{session['tab']}\""
+        if os.path.basename(program) in AGENT_PROGRAMS:
+            return f"agent process {current} {os.path.basename(program)}"
+        current = parent
+    return None

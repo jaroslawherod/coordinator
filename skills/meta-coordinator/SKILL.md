@@ -114,6 +114,17 @@ otherwise add it to the notes of the domain that owns it, marked
 
 ## Tiered Hybrid ask routing
 
+Before you record any question or task, run
+`scripts/fleet_status.py --after-compaction <domain>` for each child. It
+lists the text of every question and task that child's coordinator and
+delegates hold. Without the inbox mod it prints no ask text. Then read the
+child's "Ask:" lines in its notes' Open section with
+`scripts/fleet_status.py --resume <domain>`, which prints the child's notes.
+A child already holds the ask when one of its items is the same decision or
+the same PR, even worded differently. Then record nothing, and name that
+child's tab in your Needs-you line. When a record comes back "Not recorded"
+and names another tab, do the same.
+
 Route asks by **decision weight**, so that each ask lives in exactly one
 inbox:
 
@@ -131,21 +142,12 @@ inbox:
    child that holds the ask close its item first, with a reason that names
    your tab. Then record **one** self-contained synthesized ask in your own
    inbox (keeping open synthesized asks at or below `max_asks`, default `5`).
-   Send each such child `hc send <child address> "<close your item on X; I
-   ask it as one question>"`, then run the check below again. Until no child
-   shows the ask, record nothing, and point your Needs-you line to the
-   child's tab. Once none does, record your combined question. From then on
-   your Needs-you line is that question, not the pointer.
-
-Before you record any question or task, run
-`scripts/fleet_status.py --after-compaction <domain>` for each child. It
-lists the text of every question and task that child's coordinator and
-delegates hold. Without the inbox mod it prints no ask text, and the child's
-asks are the "Ask:" lines in its notes' Open section. A child already holds
-the ask when one of its items is the same decision or the same PR, even
-worded differently. Then record nothing, and name that child's tab in your
-Needs-you line. When a record comes back "Not recorded" and names another
-tab, do the same.
+   Send each such child `hc send <child address> "Close your item on
+   <decision> with reason 'moved to <your tab name>', then reply to <your
+   address>."` Record your combined question when that reply arrives, and
+   check again first. A child that has not closed it keeps the pointer in your
+   Needs-you line. Once you record the question, that line is the question,
+   not the pointer.
 
 ## Authority split
 

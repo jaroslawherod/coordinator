@@ -122,7 +122,8 @@ the tab and do not send again.
   lines. Urgent events wake you within 15 seconds of being seen: a new ask,
   a delegate that finished a turn (`settled … idle|done`), a blocked,
   errored or gone delegate, an `unknown` one whose terminal has reported no
-  status for 5 minutes, a merged or closed PR, failed checks, requested
+  status for 5 minutes (not one still starting: no turn yet, its agent
+  running), a merged or closed PR, failed checks, requested
   changes, and a `--pr` that GitHub cannot find. Other events wait until 10
   minutes after the last wake-up. A `review` line prints only once GitHub
   reports the new review decision on two polls in a row, about 90 seconds

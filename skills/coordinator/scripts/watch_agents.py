@@ -237,7 +237,8 @@ def agent_snapshot(names, agents, seen, clock, ended=(), saved_inbox=None, inbox
             findings = was.get("findings")
         counts = was.get("report_counts") if mtime == was.get("report_mtime") and "report_counts" in was \
             else report_counts(path)
-        unknown_since = (was.get("unknown_since") or clock.read()) if status is None else None
+        starting = status is None and not has_worked and bool(a.get("agent_in_foreground"))
+        unknown_since = (was.get("unknown_since") or clock.read()) if status is None and not starting else None
         without_status_too_long = unknown_since is not None and (
             bool(was.get("stuck")) or clock.awake_seconds_since(unknown_since) >= UNKNOWN_SECONDS)
         waiting_to_start = status == "idle" and not has_worked

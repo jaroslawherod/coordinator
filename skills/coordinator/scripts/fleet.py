@@ -118,6 +118,7 @@ def as_agent(terminal: dict) -> dict:
         session=(session_of_process(foreground.get("pid")) or labels.get("inbox.session")
                  or session_in_arguments(foreground.get("argv") or [])),
         program=CLAUDE,
+        agent_in_foreground=agent_started_from_its_shell(terminal),
         role=labels.get("fleet.role"),
         domain=labels.get("fleet.domain"),
         fleet_parent=labels.get("fleet.parent"),

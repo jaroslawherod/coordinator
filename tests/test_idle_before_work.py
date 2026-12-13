@@ -7,6 +7,7 @@ from unittest import mock
 from tests.helpers import add_script_paths
 
 add_script_paths()
+import fleet  # noqa: E402
 import fleet_watch  # noqa: E402
 import watch_agents  # noqa: E402
 
@@ -63,6 +64,31 @@ class TestIdleBeforeFirstWork(unittest.TestCase):
         self.assertEqual(lines[:3], [[], [], []])
         self.assertEqual(lines[3], ["settled d1 idle"])
         self.assertEqual(lines[4], [])
+
+
+class TestStartingDelegate(unittest.TestCase):
+    def unknown_lines(self, foreground_argv, turn=0):
+        terminal = {"address": "t1", "name": "d1", "cwd": "/nowhere", "labels": {}, "turn": turn,
+                    "foreground": {"argv": foreground_argv, "cwd": "/nowhere"}}
+        clock = mock.Mock()
+        clock.awake_seconds_since.side_effect = lambda since: clock.now - since
+        seen, lines = {}, []
+        with mock.patch.object(watch_agents, "transcript_marks", return_value=(None, None)):
+            for now in (1000.0, 1200.0, 1400.0, 1700.0):
+                clock.now = now
+                clock.read.return_value = now
+                snap = watch_agents.agent_snapshot(["d1"], [fleet.as_agent(terminal)], seen, clock,
+                                                   saved_inbox=lambda: {}, inbox_enabled=False)
+                lines += [line for line in watch_agents.agent_events(seen, snap) if line.startswith("unknown")]
+                seen = {**seen, **snap}
+        return lines
+
+    def test_a_delegate_whose_agent_runs_before_its_first_turn_is_starting(self):
+        self.assertEqual(self.unknown_lines(["claude", "--model", "sonnet"]), [])
+
+    def test_no_status_is_unknown_once_the_agent_has_worked_or_left_the_foreground(self):
+        self.assertEqual(self.unknown_lines(["claude"], turn=3), ["unknown d1"])
+        self.assertEqual(self.unknown_lines(["/bin/zsh"]), ["unknown d1"])
 
 
 if __name__ == "__main__":

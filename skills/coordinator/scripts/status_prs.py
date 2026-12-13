@@ -9,6 +9,7 @@ import datetime as dt
 import json
 
 from fleet import CheckError, run
+from pr_checks import ROLLUP_FIELDS
 
 RECENTLY_CLOSED_DAYS = 14
 SEARCH = """
@@ -25,12 +26,12 @@ query($q: String!, $cursor: String) {
 """
 OPEN_FIELDS = """
       isDraft baseRefName mergeable reviewDecision
-      commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
+      commits(last: 1) { nodes { commit { committedDate %s } } }
       reviewThreads(first: 100) { nodes { isResolved comments(first: 1) { nodes { createdAt } } } }
       reviewRequests { totalCount }
       latestOpinionatedReviews(first: 30) { nodes { state submittedAt author { login __typename } } }
       timelineItems(itemTypes: READY_FOR_REVIEW_EVENT, last: 1) { nodes { ... on ReadyForReviewEvent { createdAt } } }
-"""
+""" % ROLLUP_FIELDS
 
 
 def fetch_pull_requests(slug: str, now: dt.datetime) -> list[dict]:

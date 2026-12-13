@@ -42,6 +42,8 @@ Urgent events:
                                  findings.
   pr <repo>#<n> merged|closed    the PR left the open state
   pr <repo>#<n> checks failure   checks finished and failed
+  pr <repo>#<n> merge conflict   the PR conflicts with its base, so its
+                                 pull_request checks do not run
   pr <repo>#<n> review changes_requested
   pr <repo>#<n> not found        GitHub has no such PR: fix the --pr argument
   slot free · <n> of <limit> delegates working globally · your turn until <time>: …
@@ -60,7 +62,9 @@ Other events:
                                  · <n> findings in its inbox, as for settled,
                                  and · <what still runs> when a task it
                                  started still runs.
-  pr <repo>#<n> checks success   checks finished and passed
+  pr <repo>#<n> checks success   checks finished and passed, at least one of
+                                 them on the PR's own code: pull_request_target
+                                 runs alone do not count
   pr <repo>#<n> review <state>   review decision changed, and read again on the next
                                  poll; a value seen on one poll alone prints nothing
   pr <repo>#<n> comments <n>     new reviews or comments from other accounts

@@ -36,7 +36,8 @@ Who an open pull request waits on, first match wins:
 
   the fleet    draft, failing checks, a merge conflict, an unresolved review
                thread, or changes requested with no commit since
-  CI           checks still running
+  CI           checks still running, or passed with no check on the pull
+               request's own code: pull_request_target runs alone do not count
   another pull request
                its base branch is another open pull request's branch
   a reviewer   a review is required and none approves yet, or a person asked

@@ -14,7 +14,11 @@ with its own "Report" heading gets only brief.md's list of the missing
 headings and its lead sentence, at the end of that section. Any other brief
 gets brief.md's Report section appended, with your terminal's address in it and without
 the entries for headings the brief already has. A code block or HTML comment
-the brief leaves open is closed before anything is added after it. With
+the brief leaves open is closed before anything is added after it. It
+also adds, once, a line on the shell commands Claude Code's permission check
+stops at, before the brief's Report heading or at its end. A new delegate's
+--cwd may not be a repo's main checkout: create a linked worktree for it. A
+folder outside Git is allowed. With
 --resume it starts that existing session again and sends nothing: use it
 for a delegate whose terminal is gone, with the session id from its backlog
 handle. A delegate ended with delegate_end.py comes back with
@@ -58,6 +62,11 @@ from fleet import CheckError  # noqa: E402
 
 CLAUDE_CODE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 BRIEF_TEMPLATE = Path(__file__).resolve().parent.parent / "brief.md"
+SHELL_COMMANDS_LINE = (
+    "Claude Code's permission check stops for the user's answer at a shell command it cannot fully parse, such as "
+    "`sh -c`, or `rm` on a variable or a glob. Run one literal command per shell call, and put a multi-step check "
+    "in a `.scratch/` script that you run with `sh <file>`."
+)
 
 
 def report_section(coordinator_address: str) -> str:
@@ -143,6 +152,40 @@ def add_report_section(brief: str, coordinator_address: str) -> bool:
     return True
 
 
+def add_shell_commands_line(brief: str) -> bool:
+    """Add SHELL_COMMANDS_LINE to a brief that lacks it, before its Report heading or at its end. True when it did."""
+    path = Path(brief)
+    with path.open(encoding="utf-8", newline="") as opened:
+        text = opened.read()
+    if SHELL_COMMANDS_LINE in text:
+        return False
+    outside_code, closing_line = watch_agents.read_fences(text)
+    report = next((number for number, (_, title) in watch_agents.headings_in(outside_code).items() if title == "report"),
+                  None)
+    line_break = "\r\n" if "\r\n" in text else "\n"
+    if report is None:
+        head, tail = text, ""
+        if head and not head.endswith(("\n", "\r")):
+            head += line_break
+        if closing_line:
+            head += closing_line + line_break
+    else:
+        lines = text.splitlines(keepends=True)
+        head, tail = "".join(lines[:report]), line_break + "".join(lines[report:])
+    head = head.rstrip("\r\n") + line_break * 2 if head.strip() else ""
+    with path.open("w", encoding="utf-8", newline="") as written:
+        written.write(head + SHELL_COMMANDS_LINE + line_break + tail)
+    return True
+
+
+def main_checkout(cwd: str) -> bool:
+    """cwd is in a repo's main working tree, not in a linked worktree."""
+    git_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-dir")
+    common_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    in_work_tree = fleet.git(cwd, "rev-parse", "--is-inside-work-tree") == "true"
+    return in_work_tree and bool(git_dir) and git_dir == common_dir
+
+
 def keep_scratch_out_of_git(cwd: str) -> bool:
     """Make Git ignore the .scratch folder that holds a delegate's brief and report. True when it changed.
 
@@ -185,6 +228,9 @@ def main() -> int:
             raise CheckError(f"no folder at {cwd}")
         if brief and not os.path.isfile(brief):
             raise CheckError(f"no brief at {brief}")
+        if not args.resume and main_checkout(cwd):
+            raise CheckError(f"{cwd} is a repo's main checkout. A delegate works in a linked worktree of its own: "
+                             f"create one with `git -C {cwd} worktree add <path> -b <branch>` and pass it as --cwd")
         if keep_scratch_out_of_git(cwd):
             print(f"Git did not ignore .scratch/ in {cwd}, so it was added to the repo's info/exclude")
         if fleet.find_agent(herd.agents, args.name):
@@ -206,6 +252,8 @@ def main() -> int:
 
         if brief and add_report_section(brief, coordinator["address"]):
             print(f"The brief lacked report headings, so they were added from brief.md's Report section to {brief}")
+        if brief and add_shell_commands_line(brief):
+            print(f"Added the line about shell commands and Claude Code's permission check to {brief}")
 
         tab_label = f"{domain} [{args.task}]"
         instr_path, _ = config.load_instructions(domain, cfg=effective)

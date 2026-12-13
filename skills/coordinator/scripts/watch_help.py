@@ -32,7 +32,8 @@ Urgent events:
   unknown <agent>                its terminal has reported no status for 5 minutes
                                  with the Mac awake. A delegate that has not
                                  worked yet while its agent runs, as during its
-                                 SessionStart hooks, is starting and prints nothing.
+                                 SessionStart hooks, is starting, and prints
+                                 this after 15 minutes instead.
   settled <agent> idle|done      finished a turn. A compaction while idle is
                                  not a turn and prints nothing.
   settled <agent> blocked        stopped on a dialog or a question

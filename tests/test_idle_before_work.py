@@ -67,14 +67,14 @@ class TestIdleBeforeFirstWork(unittest.TestCase):
 
 
 class TestStartingDelegate(unittest.TestCase):
-    def unknown_lines(self, foreground_argv, turn=0):
+    def unknown_lines(self, foreground_argv, turn=0, times=(1000.0, 1200.0, 1400.0, 1700.0)):
         terminal = {"address": "t1", "name": "d1", "cwd": "/nowhere", "labels": {}, "turn": turn,
                     "foreground": {"argv": foreground_argv, "cwd": "/nowhere"}}
         clock = mock.Mock()
         clock.awake_seconds_since.side_effect = lambda since: clock.now - since
         seen, lines = {}, []
         with mock.patch.object(watch_agents, "transcript_marks", return_value=(None, None)):
-            for now in (1000.0, 1200.0, 1400.0, 1700.0):
+            for now in times:
                 clock.now = now
                 clock.read.return_value = now
                 snap = watch_agents.agent_snapshot(["d1"], [fleet.as_agent(terminal)], seen, clock,
@@ -85,6 +85,9 @@ class TestStartingDelegate(unittest.TestCase):
 
     def test_a_delegate_whose_agent_runs_before_its_first_turn_is_starting(self):
         self.assertEqual(self.unknown_lines(["claude", "--model", "sonnet"]), [])
+
+    def test_a_start_that_never_reports_a_status_is_unknown_after_fifteen_minutes(self):
+        self.assertEqual(self.unknown_lines(["claude"], times=(1000.0, 1800.0, 1950.0, 2000.0)), ["unknown d1"])
 
     def test_no_status_is_unknown_once_the_agent_has_worked_or_left_the_foreground(self):
         self.assertEqual(self.unknown_lines(["claude"], turn=3), ["unknown d1"])

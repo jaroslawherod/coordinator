@@ -11,6 +11,7 @@ import inbox_state
 from watch_domain import named
 
 UNKNOWN_SECONDS = 300
+STARTING_SECONDS = 900
 IDLE_BEFORE_WORK_SECONDS = 120
 SETTLED = {"idle", "done", "blocked", "error"}
 REPORT_HEADINGS = (("questions for the user", "question", "questions"), ("issues filed", "issue", "issues"),
@@ -238,9 +239,9 @@ def agent_snapshot(names, agents, seen, clock, ended=(), saved_inbox=None, inbox
         counts = was.get("report_counts") if mtime == was.get("report_mtime") and "report_counts" in was \
             else report_counts(path)
         starting = status is None and not has_worked and bool(a.get("agent_in_foreground"))
-        unknown_since = (was.get("unknown_since") or clock.read()) if status is None and not starting else None
-        without_status_too_long = unknown_since is not None and (
-            bool(was.get("stuck")) or clock.awake_seconds_since(unknown_since) >= UNKNOWN_SECONDS)
+        unknown_since = (was.get("unknown_since") or clock.read()) if status is None else None
+        without_status_too_long = unknown_since is not None and (bool(was.get("stuck")) or clock.awake_seconds_since(
+            unknown_since) >= (STARTING_SECONDS if starting else UNKNOWN_SECONDS))
         waiting_to_start = status == "idle" and not has_worked
         idle_unworked_since = (was.get("idle_unworked_since") or clock.read()) if waiting_to_start else None
         idle_unworked_too_long = idle_unworked_since is not None and (

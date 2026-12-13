@@ -122,7 +122,7 @@ the tab and do not send again.
   lines. Urgent events wake you within 15 seconds of being seen: a new ask,
   a delegate that finished a turn (`settled … idle|done`), a blocked,
   errored or gone delegate, an `unknown` one whose terminal has reported no
-  status for 5 minutes (not one still starting: no turn yet, its agent
+  status for 5 minutes, or 15 while it starts (no turn yet, its agent
   running), a merged or closed PR, failed checks, a merge conflict,
   requested changes, and a `--pr` that GitHub cannot find. A
   `checks success` line needs a finished check on the PR's own code:

@@ -9,6 +9,7 @@ import re
 import subprocess
 
 import fleet
+from pr_checks import ROLLUP_FIELDS, checks_state
 
 
 def run_json(*args, cwd=None):
@@ -29,12 +30,13 @@ def run_json(*args, cwd=None):
         return None, failure or f"{args[0]} printed no JSON"
 
 
-PR_FIELDS = """state reviewDecision headRefName author { login }
+PR_FIELDS = """state reviewDecision headRefName mergeable author { login }
   reviews(last: 100) { totalCount nodes { author { login } } }
   comments(last: 100) { totalCount nodes { author { login } } }
-  commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }"""
+  commits(last: 1) { nodes { commit { %s } } }""" % ROLLUP_FIELDS
 ROLLUP_RESULT = {"SUCCESS": "success", "FAILURE": "failure", "ERROR": "failure",
-                 "PENDING": "pending", "EXPECTED": "pending"}
+                 "PENDING": "pending", "EXPECTED": "pending", "NOT_STARTED": "pending"}
+CONFLICT = {"CONFLICTING": True, "MERGEABLE": False}
 OWNER_AND_NAME = re.compile(r"[\w.-]+/[\w.-]+")
 repo_names = {}
 
@@ -105,14 +107,15 @@ def pr_snapshot(prs):
                     failed[repo] = failure or f"GitHub's answer held no data for #{n}"
                 continue
             nodes = pr["commits"]["nodes"]
-            rollup = nodes and nodes[0]["commit"]["statusCheckRollup"]
+            checks = checks_state(nodes[0]["commit"]["statusCheckRollup"]) if nodes else None
             author = (pr.get("author") or {}).get("login")
             snap[f"{repo}#{n}"] = {
                 "slug": name,
                 "branch": pr.get("headRefName"),
                 "own": author == viewer,
                 "state": pr["state"],
-                "checks": ROLLUP_RESULT.get(rollup["state"]) if rollup else None,
+                "checks": ROLLUP_RESULT.get(checks),
+                "conflict": CONFLICT.get(pr.get("mergeable")),
                 "review": pr.get("reviewDecision") or "",
                 "comments": count_from_others(pr["reviews"], viewer) + count_from_others(pr["comments"], viewer),
             }
@@ -132,6 +135,14 @@ def confirm_reviews(old, new):
             now["review"] = confirmed
 
 
+def hold_unknown_conflict(old, new):
+    """Keep each PR's last known "conflict" while GitHub reports its mergeable state as UNKNOWN, as it does
+    while it computes it again after a push to the PR or its base."""
+    for spec, now in new.items():
+        if now["state"] != "MISSING" and now.get("conflict") is None:
+            now["conflict"] = (old.get(spec) or {}).get("conflict")
+
+
 def pr_events(old, new):
     for spec, now in new.items():
         was = old.get(spec)
@@ -144,6 +155,8 @@ def pr_events(old, new):
             continue
         if now["state"] != was["state"] and now["state"] != "OPEN":
             yield f"{label} {now['state'].lower()}"
+        if now.get("conflict") and not was.get("conflict"):
+            yield f"{label} merge conflict"
         if now["checks"] != was["checks"] and now["checks"] in ("success", "failure"):
             yield f"{label} checks {now['checks']}"
         if now["review"] != was["review"] and now["review"]:

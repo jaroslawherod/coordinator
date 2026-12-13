@@ -68,10 +68,11 @@ Needs you: Mobile: question waits in its tab.
 - The reply has no Markdown headings and no `Detail:` path. Give a path only
   when the user asks for one.
 - A `Needs you:` line comes last, one for each open ask, and only when
-  something waits. A child's question is the helper's pointer, "Mobile:
-  question waits in its tab.", with no ask text. Only a question you own
+  something waits. A child's question, or any ask a child or its delegate
+  already holds, is the helper's pointer, "Mobile: question waits in its
+  tab.", with no ask text. Only a question you own
   ends in "?". The inbox records a question it sees in your reply, so a
-  child's ask in your words would be answered twice.
+  child's ask in your words would sit in two inboxes.
 - Never relay a child's full report. The user asks "more on <domain>" or
   reads the child's session.
 
@@ -113,6 +114,17 @@ otherwise add it to the notes of the domain that owns it, marked
 
 ## Tiered Hybrid ask routing
 
+Before you record any question or task, run
+`scripts/fleet_status.py --after-compaction <domain>` for each child. It
+lists the text of every question and task that child's coordinator and
+delegates hold. Without the inbox mod it prints no ask text. Then read the
+child's "Ask:" lines in its notes' Open section with
+`scripts/fleet_status.py --resume <domain>`, which prints the child's notes.
+A child already holds the ask when one of its items is the same decision or
+the same PR, even worded differently. Then record nothing, and name that
+child's tab in your Needs-you line. When a record comes back "Not recorded"
+and names another tab, do the same.
+
 Route asks by **decision weight**, so that each ask lives in exactly one
 inbox:
 
@@ -126,9 +138,16 @@ inbox:
    own inbox.
 3. **Synthesize high-context / cross-domain judgment calls:** When a choice
    crosses multiple domains, shifts portfolio priority, changes cross-repo
-   contracts, or requires trade-off framing across workstreams, absorb duplicate
-   child questions and record **one** self-contained synthesized ask in your
-   own inbox (keeping open synthesized asks at or below `max_asks`, default `5`).
+   contracts, or requires trade-off framing across workstreams, have each
+   child that holds the ask close its item first, with a reason that names
+   your tab. Then record **one** self-contained synthesized ask in your own
+   inbox (keeping open synthesized asks at or below `max_asks`, default `5`).
+   Send each such child `hc send <child address> "Close your item on
+   <decision> with reason 'moved to <your tab name>', then reply to <your
+   address>."` Record your combined question when that reply arrives, and
+   check again first. A child that has not closed it keeps the pointer in your
+   Needs-you line. Once you record the question, that line is the question,
+   not the pointer.
 
 ## Authority split
 

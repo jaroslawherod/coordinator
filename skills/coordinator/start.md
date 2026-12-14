@@ -28,17 +28,22 @@ cap check in [fleet.md](fleet.md) and sets the labels it describes.
    `<name>` with the brief as its first message, and opens the tab
    "<domain> [<task>]". The terminal is your child, so the app lists the
    delegate under you, and it keeps running when your session ends. What it
-   adds to the brief is in brief.md. Pick the model for each task from its
-   brief, with no default: the cheapest model that will do this task well.
-   A brief that settles what to build and how to check it needs less than
-   one that leaves design, ambiguous requirements or a hard diagnosis to the
-   delegate. Say in one line why you chose the model, in the reply that
-   names the tab. Pass `fable` or `--effort` only when
-   the user names them: without `--effort` the delegate runs at the effort
-   in their Claude Code settings. Every Claude Code delegate also gets the config's
-   `delegate_claude_args`, such as `["--autocompact", "300000"]` to compact
-   earlier and keep each response cheaper, and every delegate gets the
-   environment variables in the config's `delegate_env`.
+   adds to the brief is in brief.md. Choose the agent, Claude Code or Codex,
+   and the model for each task in this order. Use the agent and model the
+   user asked for. Otherwise use the ones the user suggested for that kind
+   of work. When the user named only one of them, use it and choose the
+   other by the rule below. When the user named neither, start Claude Code
+   and pick the model from the brief, with no default. Pick the cheapest
+   model that will do this task well. A brief that settles what to build
+   and how to check it needs less than one that leaves design, ambiguous
+   requirements or a hard diagnosis to the delegate. Say in one line why
+   you chose the agent and model, in the reply that names the tab. Pass
+   `fable` or `--effort` only when the user names them: without `--effort`
+   the delegate runs at the effort in their Claude Code settings. Every
+   Claude Code delegate also gets the config's `delegate_claude_args`, such
+   as `["--autocompact", "300000"]` to compact earlier and keep each
+   response cheaper, and every delegate gets the environment variables in
+   the config's `delegate_env`.
 
    The models differ by agent. Claude Code takes `sonnet`, `opus` or `fable`,
    and `--model` is required. Codex takes any model name Codex accepts, passed

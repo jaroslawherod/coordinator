@@ -291,14 +291,9 @@ esac
 
         updated = assignments.find_assignment(session="sess-d1", state_dir=self.sb.state_dir)
         self.assertEqual(updated["handle"]["parent"], "t9")
-        coords = assignments.load_coordinators(state_dir=self.sb.state_dir)
-        self.assertEqual(coords["demo"]["handle"]["address"], "t9")
-        self.assertEqual(coords["demo"]["session"], "sess-coord-new")
 
     def test_path_traversal_rejected_and_regroup_handles_notes_only_and_failures(self):
         # Traversal domains & session IDs must be rejected before touching files outside state_dir.
-        with self.assertRaises(ValueError):
-            assignments.coordinator_path("../../escape", state_dir=self.sb.state_dir)
         with self.assertRaises(ValueError):
             assignments.assignment_path("../escape", state_dir=self.sb.state_dir)
 
@@ -341,7 +336,7 @@ esac
 """)
         sub = self.sb.run_python(
             "import json, regroup\n"
-            "regrouped, failed = regroup.regroup_delegates('demo', 't9', 'coord-s', cwd='.')\n"
+            "regrouped, failed = regroup.regroup_delegates('demo', 't9')\n"
             "print(json.dumps({'regrouped': regrouped, 'failed': failed}))\n",
             env_extra={"HOME": str(self.sb.root)},
         )

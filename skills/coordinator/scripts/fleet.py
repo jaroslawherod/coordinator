@@ -29,7 +29,6 @@ record in <state_dir>/ended/ holds what resuming it needs.
 from __future__ import annotations
 
 import datetime as dt
-import glob
 import json
 import os
 import pwd
@@ -45,12 +44,8 @@ from assignments import overlay_assignments
 from check_error import CheckError
 from claude_transcripts import (
     HOME,
-    SESSION_FILES,
-    TRANSCRIPT_TAIL_BYTES,
     claude_code_version,
-    claude_transcript,
     last_response,
-    lines_from_the_end,
     parse_time,
     transcript_marks,
     transcript_of,
@@ -61,14 +56,10 @@ from repos import backlog_repos, boundary_repos, git, names_pull_request, repo_o
 import terminal_snapshot
 from fleet_sessions import ENDED_DIR, ended_record_path, ended_records, session_of
 from terminal_agents import (
-    AGENT_COMMANDS,
-    AGENT_PROGRAM,
     CLAUDE,
     CODEX,
-    SETTLED_STATUSES,
     agent_started_from_its_shell,
     as_agent,
-    foreground_command,
     program_of,
     quiet_since,
     runs_an_agent,
@@ -77,11 +68,8 @@ from terminal_agents import (
 BACKLOG_DIR = NOTES_DIR
 BRIEFS_DIR = BACKLOG_DIR / "briefs"
 STATE_DIR = Path(CONFIG["state_dir"]).expanduser()
-DELEGATES_DIR = STATE_DIR / "delegates"
 WATCH_DIR = STATE_DIR / "watch"
 SCRIPTS = str(Path(__file__).resolve().parent)
-DOMAINS_KEPT_RUNNING = set(CONFIG["keep_running"])
-IDLE_BEFORE_ENDING = dt.timedelta(hours=CONFIG["idle_hours"])
 SHORT_SESSION_ID = 8
 COMMAND_TIMEOUT_SECONDS = 60
 SEND_TIMEOUT_SECONDS = COMMAND_TIMEOUT_SECONDS + 60

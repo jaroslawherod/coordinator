@@ -179,7 +179,7 @@ class TestTrustScreenAfterStart(unittest.TestCase):
                 mock.patch.object(coordinator_restart, "SECONDS_TO_WAIT_FOR_START", 0.05), \
                 mock.patch.object(coordinator_restart, "POLL_SECONDS", 0.01):
             with self.assertRaises(coordinator_restart.CheckError) as raised:
-                coordinator_restart.report_started("t26", "web", cwd="/home/me", tab="Web App")
+                coordinator_restart.report_started("t26", "web", tab="Web App")
         return raised.exception, fake_run
 
     def test_the_trust_screen_is_reported_with_its_tab_and_never_answered(self):

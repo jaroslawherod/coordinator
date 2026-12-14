@@ -1,7 +1,6 @@
 {
   "notes_dir": "~/.config/coordinator/backlogs",
   "state_dir": "~/.local/state/coordinator",
-  "runtime": "auto",
   "herdr": {
     "split_inbox": true,
     "pin_coordinator": true

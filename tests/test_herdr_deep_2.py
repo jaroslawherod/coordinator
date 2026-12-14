@@ -33,7 +33,7 @@ esac
         # Single failed fleet read -> empty address in failure so report_started prints no self-parent retry.
         sub_fail = self.sb.run_python(
             "import json, regroup\n"
-            "regrouped, failed = regroup.regroup_delegates('demo', 't9', 'coord-s', cwd='.')\n"
+            "regrouped, failed = regroup.regroup_delegates('demo', 't9')\n"
             "assert regrouped == [], regrouped\n"
             "assert len(failed) == 1 and failed[0][1] == '', failed\n"
             "print('ok')\n",
@@ -61,7 +61,7 @@ esac
             "import assignments, regroup\n"
             "from unittest import mock\n"
             "with mock.patch.object(assignments, 'update_assignment_parent', return_value=False):\n"
-            "    regrouped, failed = regroup.regroup_delegates('demo', 't9', 'coord-s', cwd='.')\n"
+            "    regrouped, failed = regroup.regroup_delegates('demo', 't9')\n"
             "assert regrouped == [], regrouped\n"
             "assert len(failed) == 1 and failed[0][1] == 't5', failed\n",
             env_extra={"HOME": str(self.sb.root)},

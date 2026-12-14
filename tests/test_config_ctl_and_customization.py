@@ -32,7 +32,6 @@ class TestConfigValidationAndPrecedence(unittest.TestCase):
             {"max_global_working_delegates": 51},
             {"domains": {"writing": {"max_global_working_delegates": 4}}},
             {"idle_hours": 0},
-            {"runtime": "bogus"},
             {"github": "maybe"},
             {"inbox": "never"},
             {"new_prs": "some"},
@@ -41,8 +40,8 @@ class TestConfigValidationAndPrecedence(unittest.TestCase):
             {"herdr": {"unknown_toggle": True}},
             {"herdr": {"split_inbox": "yes"}},
             {"active_profile": "missing"},
-            {"domains": {"writing": {"runtime": "invalid"}}},
             {"domains": {"writing": {"unknown_key": 1}}},
+            {"domains": {"writing": {"pr_limits": {"a/b": 1}}}},
         ]
         for payload in bad_cases:
             p = self.sb.root / "bad.json"
@@ -142,13 +141,11 @@ class TestConfigCtlAndCustomization(unittest.TestCase):
         detect = self.sb.run_script(COORD_SCRIPTS / "config_ctl.py", "--detect")
         self.assertEqual(detect.returncode, 0, detect.stdout + detect.stderr)
         info = json.loads(detect.stdout)
-        self.assertEqual(info["supported_runtimes"], ["auto", "herdr"])
-        self.assertIn(info["recommended_runtime"], ("herdr", None))
         self.assertTrue(info["config_file"]["valid"])
 
-        unsupported_rt = self.sb.run_script(COORD_SCRIPTS / "config_ctl.py", "--set", "runtime=tmux")
-        self.assertEqual(unsupported_rt.returncode, 2)
-        self.assertIn("must be one of auto, herdr", unsupported_rt.stderr)
+        deprecated = self.sb.run_script(COORD_SCRIPTS / "config_ctl.py", "--set", "runtime=tmux")
+        self.assertEqual(deprecated.returncode, 2)
+        self.assertIn("runtime is deprecated and ignored", deprecated.stderr)
 
         dry = self.sb.run_script(
             COORD_SCRIPTS / "config_ctl.py", "--set", "max_working_delegates=5", "herdr.split_inbox=false", "--dry-run"
@@ -182,7 +179,7 @@ class TestConfigCtlAndCustomization(unittest.TestCase):
 
         # Invalid existing config_file must NOT crash config_ctl --check on import!
         bad_file = self.sb.root / "broken.json"
-        bad_file.write_text('{"runtime": "bogus"}')
+        bad_file.write_text('{"github": "bogus"}')
         chk = self.sb.run_script(
             COORD_SCRIPTS / "config_ctl.py", "--check", env_extra={"COORDINATOR_CONFIG": str(bad_file)}
         )
@@ -196,7 +193,7 @@ class TestConfigCtlAndCustomization(unittest.TestCase):
 
         res = self.sb.run_python("import resume; print(resume.resume_text('demo', '<status>'))")
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("Setup: runtime=auto", res.stdout)
+        self.assertIn("Setup: cap=3", res.stdout)
         self.assertIn(f"User instructions ({instr}):", res.stdout)
         self.assertIn("gt create", res.stdout)
 

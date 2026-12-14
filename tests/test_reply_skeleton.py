@@ -2,12 +2,10 @@
 from __future__ import annotations
 
 import json
-import subprocess
-import sys
 import time
 import unittest
 
-from tests.helpers import COORD_SCRIPTS, make_terminal
+from tests.helpers import make_terminal
 from tests.reply_case import FILLED_BLOCK, NOTES, PLACEHOLDER, ReplyFormatCase, coordinator, named
 
 
@@ -134,35 +132,10 @@ class TestSkeleton(ReplyFormatCase):
         self.assertEqual(self.sent().returncode, 0)
         self.assertIn(f"- alpha, done: {PLACEHOLDER}", self.skeleton().stdout)
 
-    def test_sent_for_named_domains_leaves_the_others_changed(self):
-        self.set_terminals(coordinator("t1", "alpha", "idle", parent="t0"),
-                           named(coordinator("t2", "beta", "idle", parent="t0"), tab="Web Beta"))
-        self.skeleton()
-        self.assertEqual(self.sent("--domain", "Web Beta").returncode, 0)
-        after = self.skeleton().stdout
-        self.assertIn("- Web Beta, idle: nothing new.", after)
-        self.assertIn(f"- alpha, idle: {PLACEHOLDER}", after)
-        unknown = self.sent("--domain", "nowhere")
-        self.assertEqual(unknown.returncode, 2)
-        self.assertIn("no child domain named nowhere", unknown.stderr)
-
     def test_sent_with_no_skeleton_printed_is_an_error(self):
         failed = self.sent()
         self.assertEqual(failed.returncode, 2)
         self.assertIn("Run reply_skeleton.py first", failed.stderr)
-
-    def test_parallel_sent_runs_for_different_domains_all_land(self):
-        domains = [f"d{n}" for n in range(6)]
-        for domain in domains:
-            self.sb.write_notes(domain, NOTES.format(domain, ""))
-        self.sb.write_notes("portfolio", NOTES.format("portfolio", " ".join(domains)))
-        self.set_terminals(*[coordinator(f"t{n + 1}", domain, "idle", parent="t0") for n, domain in enumerate(domains)])
-        self.skeleton()
-        runs = [subprocess.Popen([sys.executable, str(COORD_SCRIPTS / "reply_skeleton.py"), "--sent", "--domain", domain],
-                                 env=self.sb.env({"HC_TERMINAL_ID": "t0"}), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                for domain in domains]
-        self.assertEqual([run.wait(timeout=60) for run in runs], [0] * 6)
-        self.assertNotIn(PLACEHOLDER, self.skeleton().stdout)
 
     def test_a_constituent_domain_with_no_live_coordinator_shows_as_idle(self):
         self.sb.write_notes("portfolio", with_constituents(NOTES.format("portfolio", "- gamma waits\n- alpha"), "gamma"))

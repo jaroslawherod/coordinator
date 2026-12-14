@@ -183,7 +183,7 @@ def start_in(address: str, domain: str, cwd: str, label: str, parent: str | None
         send_bare_text(address, f"cd {shlex.quote(cwd)} && {shlex.join(program)}")
         if herdr_cfg["split_inbox"]:
             open_inbox_panel(address, split_inbox=herdr_cfg["split_inbox"], inbox_mode=effective["inbox"])
-        report_started(address, domain, cwd=cwd, tab=label)
+        report_started(address, domain, tab=label)
         return
     if not labels.get("herdr.space"):
         raise CheckError(f"terminal {address} ended and has no herdr.space label, so the new session has no space to open in")
@@ -196,10 +196,10 @@ def start_in(address: str, domain: str, cwd: str, label: str, parent: str | None
     run(["hc", "rm", address])
     if herdr_cfg["split_inbox"]:
         open_inbox_panel(started["address"], split_inbox=herdr_cfg["split_inbox"], inbox_mode=effective["inbox"])
-    report_started(started["address"], domain, cwd=cwd, tab=label)
+    report_started(started["address"], domain, tab=label)
 
 
-def report_started(address: str, domain: str, cwd: str | None = None, tab: str | None = None) -> None:
+def report_started(address: str, domain: str, tab: str | None = None) -> None:
     deadline = time.time() + SECONDS_TO_WAIT_FOR_START
     agent = None
     while time.time() < deadline:
@@ -216,7 +216,7 @@ def report_started(address: str, domain: str, cwd: str | None = None, tab: str |
     session = fleet.session_of(agent)
     print(f"{domain} coordinator: new session {session[:8]} in terminal {address}, {agent['status']}, "
           f"Claude Code {fleet.claude_code_version(session)}")
-    regrouped, failed = regroup_delegates(domain, address, session, cwd=cwd or agent.get("cwd"))
+    regrouped, failed = regroup_delegates(domain, address)
     if regrouped:
         noun = "delegate" if len(regrouped) == 1 else "delegates"
         print(f"Regrouped {len(regrouped)} surviving {noun} under {address}: {', '.join(regrouped)}")
@@ -303,7 +303,7 @@ def main() -> int:
             )
             if herdr_cfg["split_inbox"]:
                 open_inbox_panel(terminal["address"], split_inbox=herdr_cfg["split_inbox"], inbox_mode=effective["inbox"])
-            report_started(terminal["address"], domain, cwd=cwd, tab=label)
+            report_started(terminal["address"], domain, tab=label)
             return 0
 
         replacing = args.command == "restart" and bool(args.terminal)

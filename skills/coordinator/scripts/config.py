@@ -30,7 +30,6 @@ CONFIG_FILE = Path(os.environ.get("COORDINATOR_CONFIG") or Path.home() / ".confi
 DEFAULTS = {
     "notes_dir": "~/.config/coordinator/backlogs",
     "state_dir": "~/.local/state/coordinator",
-    "runtime": "auto",
     "herdr": {"split_inbox": True, "pin_coordinator": True},
     "max_working_delegates": 3,
     "max_global_working_delegates": 4,
@@ -60,12 +59,13 @@ DEFAULTS = {
 TYPES_OF_UNSET_DEFAULTS = {"notes_limit_kb": int, "done_limit_kb": int, "instructions_file": str, "inbox_store": str, "active_profile": str, "improvements_owner": str}
 OLDER_NAMES = {"backlog_dir": "notes_dir", "backlog_limit_kb": "notes_limit_kb"}
 # Accepted and ignored so older config files keep working during upgrade.
-DEPRECATED_KEYS = {"pr_limits", "delegate_codex_overrides"}
+DEPRECATED_KEYS = {"pr_limits", "delegate_codex_overrides", "runtime"}
+# The deprecated keys a profile or a domain could once set.
+DEPRECATED_OVERRIDE_KEYS = {"runtime"}
 
 STRING_LIST_KEYS = {"keep_running", "delegate_claude_args", "user_names", "open_ask_patterns"}
 BLOCKED_CLAUDE_FLAGS = ("--session-id", "--resume", "-r", "--continue", "-c", "--name", "-n", "--bg", "--background")
 ENUM_VALUES = {
-    "runtime": {"auto", "herdr"},
     "github": {"auto", "on", "off"},
     "inbox": {"auto", "on", "off"},
     "new_prs": {"all", "none"},
@@ -81,7 +81,6 @@ INT_RANGES = {
 }
 HERDR_KEYS = {"split_inbox", "pin_coordinator"}
 DOMAIN_OVERRIDE_KEYS = {
-    "runtime",
     "herdr",
     "max_working_delegates",
     "max_asks",
@@ -102,13 +101,14 @@ _EXPLICIT_OVERRIDES_BY_CONFIG: dict[Path, dict] = {}
 def _validate_layer(raw: dict, source: str, *, allowed_keys: set[str], allow_aliases: bool = False) -> dict:
     if not isinstance(raw, dict):
         raise ValueError(f"{source} holds no JSON object")
-    permitted = set(allowed_keys) | (set(OLDER_NAMES) | DEPRECATED_KEYS if allow_aliases else set())
+    ignored = DEPRECATED_KEYS if allow_aliases else DEPRECATED_OVERRIDE_KEYS
+    permitted = set(allowed_keys) | ignored | (set(OLDER_NAMES) if allow_aliases else set())
     unknown = sorted(set(raw) - permitted)
     if unknown:
         raise ValueError(f"{source} has unknown keys: {', '.join(unknown)}. Known keys: {', '.join(sorted(allowed_keys))}")
     active = {
         key: value for key, value in raw.items()
-        if not (allow_aliases and (key in DEPRECATED_KEYS or key in OLDER_NAMES))
+        if key not in ignored and not (allow_aliases and key in OLDER_NAMES)
     }
     if allow_aliases:
         for older, newer in OLDER_NAMES.items():

@@ -65,7 +65,7 @@ import inbox_state  # noqa: E402
 import watch_agents  # noqa: E402
 import watch_domain  # noqa: E402
 from background_tasks import is_working  # noqa: E402
-from fleet import CheckError, age, run  # noqa: E402
+from fleet import CheckError, age  # noqa: E402
 
 THIS_SCRIPT = f"{fleet.SCRIPTS}/delegate_end.py"
 

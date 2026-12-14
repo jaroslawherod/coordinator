@@ -1,5 +1,5 @@
 """
-Durable assignment records for live delegates and coordinator bindings under <state_dir>.
+Durable assignment records for live delegates under <state_dir>.
 
 The coordinator scripts treat <state_dir>/delegates/<session>.json as the
 single source of truth for delegate identity, ownership, task, brief, model,
@@ -54,16 +54,8 @@ def delegates_dir(state_dir: Path | str | None = None) -> Path:
     return _resolved_state_dir(state_dir) / "delegates"
 
 
-def coordinators_dir(state_dir: Path | str | None = None) -> Path:
-    return _resolved_state_dir(state_dir) / "coordinators"
-
-
 def assignment_path(session_id: str, state_dir: Path | str | None = None) -> Path:
     return _contained_json_path(delegates_dir(state_dir), session_id, "session")
-
-
-def coordinator_path(domain: str, state_dir: Path | str | None = None) -> Path:
-    return _contained_json_path(coordinators_dir(state_dir), domain, "domain")
 
 
 @contextmanager
@@ -252,30 +244,6 @@ def remove_assignment(
             return True
         except FileNotFoundError:
             return False
-
-
-def save_coordinator(domain: str, record: dict, state_dir: Path | str | None = None) -> Path:
-    """Persist a coordinator binding record keyed by domain."""
-    if not domain or not isinstance(record, dict):
-        raise ValueError("coordinator record requires a domain name and dictionary payload")
-    payload = {"version": 1, "domain": domain, **record, "updated_at": _now_iso()}
-    return _write_json_atomic(coordinator_path(domain, state_dir), payload)
-
-
-def load_coordinators(state_dir: Path | str | None = None) -> dict[str, dict]:
-    """Load persisted coordinator bindings keyed by domain."""
-    folder = coordinators_dir(state_dir)
-    if not folder.is_dir():
-        return {}
-    loaded = {}
-    for path in sorted(folder.glob("*.json")):
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(record, dict) and isinstance(record.get("domain"), str) and record["domain"]:
-            loaded[record["domain"]] = record
-    return loaded
 
 
 def overlay_assignments(agents: list[dict], state_dir: Path | str | None = None) -> list[dict]:

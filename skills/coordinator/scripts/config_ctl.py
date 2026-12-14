@@ -113,11 +113,6 @@ def detect_environment(config_path: Path) -> dict:
 
     instr_path = config.instructions_path(config_path=config_path, cfg=eff)
 
-    if hc_info["installed"] and herdr_app["installed"]:
-        recommended = "herdr"
-    else:
-        recommended = None
-
     return {
         "os": {"system": platform.system(), "machine": platform.machine()},
         "python_version": platform.python_version(),
@@ -143,9 +138,6 @@ def detect_environment(config_path: Path) -> dict:
         },
         "compact_hook_installed": _compact_hook_installed(),
         "watcher_check_scheduled": _watcher_check_scheduled(),
-        "supported_runtimes": ["auto", "herdr"],
-        "recommended_runtime": recommended,
-        "runtime_note": "Full /coordinator sessions currently require Herdr (hc + herdr-app); fleet-sweep and config tools work standalone.",
     }
 
 
@@ -266,7 +258,14 @@ def cmd_mutate(path: Path, *, sets: list[str], unsets: list[str], dry_run: bool)
             if "=" not in assignment:
                 raise ValueError(f"expected KEY=VALUE, got {assignment!r}")
             key, val_text = assignment.split("=", 1)
-            _set_dotted(updated, key.strip(), _parse_value(val_text))
+            key = key.strip()
+            parts = key.split(".")
+            sets_deprecated_key = (len(parts) == 1 and key in config.DEPRECATED_KEYS) or (
+                len(parts) == 3 and parts[0] in ("profiles", "domains") and parts[2] in config.DEPRECATED_OVERRIDE_KEYS
+            )
+            if sets_deprecated_key:
+                raise ValueError(f"{key} is deprecated and ignored; remove it with --unset")
+            _set_dotted(updated, key, _parse_value(val_text))
         for key in unsets:
             _unset_dotted(updated, key.strip())
         config.validate_config_dict(updated, str(path))

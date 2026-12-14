@@ -8,30 +8,13 @@ import unittest
 import uuid
 
 from tests.helpers import COORD_SCRIPTS, Sandbox, add_script_paths, make_terminal
+from tests.screens import CODEX_HOOKS_SCREEN, CLAUDE_CODE_TRUST_SCREEN, CODEX_WORKING_SCREEN
 
 add_script_paths()
 import brief_additions  # noqa: E402
 import delegate_start  # noqa: E402
 import fleet  # noqa: E402
 
-CODEX_TRUST_SCREEN = (
-    "\n  Folder access\n  /home/user/work/repo/.scratch/probe\n\n"
-    "  Note: You're in a subdirectory of a Git project. Trusting will apply to the repository root:\n"
-    "  /home/user/work/repo\n\n"
-    "  Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Folder "
-    "settings can run code automatically, even without a model request. Continue only if you\n"
-    "  trust these files. Your trust decision will be saved.\n\n"
-    "› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  enter continue · esc back · ⌃c quit\n"
-)
-CODEX_HOOKS_SCREEN = (
-    "\n  Hooks need review\n  6 hooks are new or changed.\n  Hooks can run outside the sandbox after you trust them.\n\n"
-    "› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n"
-)
-CODEX_UPDATE_SCREEN = (
-    "\n  ✨ Update available! 0.177.3 -> 0.178.0\n\n"
-    "› 1. Update now (runs `npm install -g @openai/codex`)\n  2. Skip\n  3. Skip until next version\n"
-)
-CODEX_WORKING_SCREEN = "› Read /home/user/work/repo/.scratch/BRIEF.md and do what it says.\n\n• Working (3s • esc to interrupt)\n"
 LISTED_COORDINATOR = {"address": "t1", "agent": "claude-code", "status": {"state": "done"}}
 
 
@@ -210,24 +193,24 @@ esac
         self.assertEqual(commands - {"ls", "get", "run", "read"}, set())
         self.assertEqual(len(list((self.sb.state_dir / "delegates").glob("*.json"))), 1)
 
-    def test_the_codex_waiting_screens_are_named_and_a_working_screen_is_not(self):
-        self.assertEqual(delegate_start.codex_waiting_screen(CODEX_TRUST_SCREEN), "Trust this folder?")
-        self.assertEqual(delegate_start.codex_waiting_screen(CODEX_HOOKS_SCREEN), "Hooks need review")
-        self.assertEqual(delegate_start.codex_waiting_screen(CODEX_UPDATE_SCREEN), "Update available!")
-        self.assertEqual(delegate_start.codex_waiting_screen(CODEX_WORKING_SCREEN), "")
-
-    def test_a_running_codex_showing_its_update_banner_or_hooks_warning_is_not_waiting(self):
-        running = (CODEX_WORKING_SCREEN + "✨ Update available! 0.177.3 -> 0.178.0\n"
-                   "⚠ 6 hooks need review before they can run.\n")
-        self.assertEqual(delegate_start.codex_waiting_screen(running), "")
-
-    def test_the_agent_in_the_foreground_decides_the_program_over_the_label(self):
-        labelled_codex = make_terminal("t2", "d1", "demo", "working")
-        labelled_codex["labels"]["fleet.agent"] = "codex"
-        labelled_codex["foreground"] = {"pid": 1001, "argv": ["-zsh"]}
-        self.assertEqual(fleet.program_of(labelled_codex), "codex")
-        labelled_codex["foreground"] = {"pid": 1002, "argv": ["claude", "--resume", "s1"]}
-        self.assertEqual(fleet.program_of(labelled_codex), "claude")
+    def test_a_claude_code_trust_screen_at_start_is_reported_with_its_tab_and_never_answered(self):
+        work = self.sb.root / "wt"
+        work.mkdir()
+        waiting = dict(make_terminal("t2", "d1", "demo", "working"), state="live", status=None, exit_code=None,
+                       foreground={"pid": 1001, "argv": ["claude", "--model", "sonnet"]})
+        started = self.start(work, "--model", "sonnet",
+                             listed_delegate={"address": "t2", "agent": "claude-code", "state": "live"},
+                             delegate=waiting, screen=CLAUDE_CODE_TRUST_SCREEN)
+        self.assertEqual(started.returncode, delegate_start.WAITS_ON_THE_USER, started.stdout + started.stderr)
+        waits = [line for line in started.stdout.splitlines() if "Quick safety check" in line]
+        self.assertEqual(len(waits), 1, started.stdout)
+        self.assertIn("Claude Code's", waits[0])
+        self.assertIn('tab "demo [t]"', waits[0])
+        self.assertIn("Nothing was typed", waits[0])
+        self.assertIn("Handle:", started.stdout)
+        commands = {line.split()[0] for line in self.calls.read_text().splitlines()}
+        self.assertEqual(commands - {"ls", "get", "run", "read"}, set())
+        self.assertEqual(len(list((self.sb.state_dir / "delegates").glob("*.json"))), 1)
 
     def test_a_codex_delegate_counts_as_working_and_ends_once_quiet_by_its_status(self):
         coord = make_terminal("t1", None, "demo", "done", role="coordinator")

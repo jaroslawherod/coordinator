@@ -56,6 +56,7 @@ from repos import backlog_repos, boundary_repos, git, names_pull_request, repo_o
 import terminal_snapshot
 from fleet_sessions import ENDED_DIR, ended_record_path, ended_records, session_of
 from terminal_agents import (
+    AGENT_NAMES,
     CLAUDE,
     CODEX,
     agent_started_from_its_shell,
@@ -292,9 +293,13 @@ def launch(name: str | None, cwd: str, tab_label: str, space: str, labels: dict[
 def agent_showed_in(address: str, waiting_screen: Callable[[str], str] | None = None) -> tuple[bool, str]:
     """Whether an agent showed in the terminal within SECONDS_TO_WAIT_FOR_AGENT, or else the waiting screen it shows.
 
-    An agent that reports a status is past its startup screens, so its screen is not read.
+    Without waiting_screen, an agent in the terminal's foreground counts as started. With it, only an agent that
+    reports a working status does at once. Until then its screen is read, because Claude Code is the terminal's
+    foreground program while it shows its trust screen. When the wait ends with neither, an agent in the foreground
+    still counts as started.
     """
     deadline = time.time() + SECONDS_TO_WAIT_FOR_AGENT
+    listed: dict | None = {}
     while time.time() < deadline:
         try:
             listed = next((t for t in listed_terminals() if t["address"] == address), None)
@@ -302,13 +307,20 @@ def agent_showed_in(address: str, waiting_screen: Callable[[str], str] | None = 
             listed = {}
         if listed is None:
             return False, ""
-        if runs_an_agent(listed):
-            return True, ""
-        waiting_on = waiting_screen(read_screen(address, 0)) if waiting_screen else ""
-        if waiting_on:
-            return False, waiting_on
+        if waiting_screen is None:
+            if runs_an_agent(listed):
+                return True, ""
+        else:
+            status = listed.get("status")
+            if (status or {}).get("state") == "working":
+                return True, ""
+            waiting_on = waiting_screen(read_screen(address, 0))
+            if waiting_on:
+                return False, waiting_on
+            if status is not None:
+                return True, ""
         time.sleep(1)
-    return False, ""
+    return runs_an_agent(listed or {}), ""
 
 
 def read_screen(address: str, lines: int | None = None) -> str:

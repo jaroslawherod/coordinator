@@ -57,11 +57,12 @@ cap check in [fleet.md](fleet.md) and sets the labels it describes.
    the name, terminal address, tab label, worktree, branch, session id and
    model.
 5. Confirm it started: `hc get <name>` shows `working`. When it does not
-   within a minute, read the terminal with `hc read <name>`. A dialog,
-   including the folder trust prompt in a new worktree, is the user's: name
-   the tab. Start the next delegate only after this one shows `working`, so
-   the next cap check counts it. When Codex stops on a screen that waits for
-   the user, such as "Trust this folder?" or "Hooks need review",
-   `delegate_start.py` types nothing, prints the tab and the screen, and exits
-   3. It still prints the handle: write it in Open, and tell the user which
-   tab waits on them.
+   within a minute, read the terminal with `hc read <name>`. A dialog is the
+   user's: name the tab. Start the next delegate only after this one shows
+   `working`, so the next cap check counts it. When the agent stops on a
+   screen that waits for the user before it starts, `delegate_start.py` types
+   nothing, prints the tab and the screen, and exits 3. For Claude Code that
+   is the folder trust screen in a new worktree, "Quick safety check". For
+   Codex it is "Trust this folder?", "Hooks need review" or "Update
+   available!". It still prints the handle: write it in Open, and tell the
+   user which tab waits on them.

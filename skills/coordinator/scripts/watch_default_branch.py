@@ -8,14 +8,19 @@ which other sessions share.
 A workflow's state is its newest completed run that ended red or green. Red
 is a conclusion of failure, timed_out or startup_failure, and green is
 success. A run that was cancelled or skipped, or ended any other way,
-changes nothing. Runs from pull request events are left out, since a fork's
-branch can have the default branch's name.
+changes nothing. Only runs from events that run CI on the default branch
+count: push, schedule, workflow_dispatch and merge_group. Others, such as
+a pull request from a fork's branch of the same name, or GitHub's own
+"dynamic" runs for Dependabot and Copilot, can carry the default branch's
+name without testing it.
 
 Each repo's record holds the run reported for each workflow that is red, so
-a restarted watcher reports no run twice. A new red run of a workflow that
-is still red is reported too, and a workflow that was red is reported once
-when it turns green. The failed jobs are read only for a run about to be
-reported.
+a restarted watcher reports no run twice. A record stays when a poll does
+not read its repo, as when a checkout's lookup timed out, so the repo's red
+runs are not reported again when it is read next. A new red run of a
+workflow that is still red is reported too, and a workflow that was red is
+reported once when it turns green. The failed jobs are read only for a run
+about to be reported.
 """
 from __future__ import annotations
 
@@ -25,6 +30,7 @@ from watch_prs import run_json
 
 RED = {"failure", "timed_out", "startup_failure"}
 GREEN = {"success"}
+CI_EVENTS = {"push", "schedule", "workflow_dispatch", "merge_group"}
 RUNS_PER_POLL = 100
 JOBS_PER_RUN = 100
 default_branches = {}
@@ -56,8 +62,7 @@ def latest_runs(slug, branch):
         return None, failure or "GitHub's answer held no workflow runs"
     latest = {}
     for run in sorted(runs, key=lambda run: run["id"], reverse=True):
-        from_pull_request = (run.get("event") or "").startswith("pull_request")
-        if from_pull_request or run.get("head_branch") != branch or run.get("conclusion") not in RED | GREEN:
+        if run.get("event") not in CI_EVENTS or run.get("head_branch") != branch or run.get("conclusion") not in RED | GREEN:
             continue
         latest.setdefault(str(run["workflow_id"]), run)
     return latest, None
@@ -112,21 +117,21 @@ def repo_lines(slug, red):
 
 def default_branch_lines(slugs, seen):
     """The lines for this poll's red and green workflows, each repo's new record, and why each failed
-    repo's read failed. A repo whose read failed keeps its record and prints nothing, so the next poll
-    reads it again."""
-    lines, records, failed = [], {}, {}
+    repo's read failed. A repo whose read failed, or that this poll does not read, keeps its record. One
+    whose read failed prints nothing, so the next poll reads it again."""
+    lines, failed = [], {}
+    records = {slug: record for slug, record in seen.items() if isinstance(record, dict)}
     for slug in sorted(slugs):
         record = seen.get(slug)
         red = red_workflows(record)
         try:
             new_lines = repo_lines(slug, red)
         except ReadFailed as error:
-            failed[slug], records[slug] = str(error), record
+            failed[slug] = str(error)
             continue
         except Exception as error:
             failed[slug] = f"default branch CI read failed: {type(error).__name__}: {error}"[:300]
-            records[slug] = record
             continue
         lines += new_lines
         records[slug] = {"red": red}
-    return lines, {slug: record for slug, record in records.items() if record is not None}, failed
+    return lines, records, failed

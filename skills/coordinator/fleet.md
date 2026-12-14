@@ -186,10 +186,12 @@ the tab and do not send again.
   default branch of a repo your domain owns ended in failure, timed out or
   did not start. Each failing run prints once, and a new failing run of a
   workflow that is still red prints again. A cancelled or skipped run
-  changes nothing. On this line, find the failing job's log
-  (`gh run view <run id> --log-failed`), then the commit or pull request
-  that caused it. Send the fix to that pull request's delegate when one is
-  live, or else start a fix delegate. Tell the user in your next reply.
+  changes nothing, and only push, schedule, `workflow_dispatch` and
+  `merge_group` runs count. On this line, find the failing job's log with
+  `gh run view <run id from the URL> -R <owner>/<repo> --log-failed`,
+  then the commit or pull request that caused it. Send the fix to that pull
+  request's delegate when one is live, or else start a fix delegate. Tell
+  the user in your next reply.
   `main green <owner>/<repo> <workflow> · <sha>` is one of the other events.
   It means a workflow that printed `main red` passed again on the default
   branch. Tell the user in your next reply.

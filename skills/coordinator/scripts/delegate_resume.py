@@ -92,7 +92,8 @@ def resume(herd: fleet.Fleet, domain: str, name: str) -> int:
     labels = {"fleet.domain": domain, "fleet.task": task, "fleet.parent": coordinator["address"]}
     if runs_codex:
         labels["fleet.agent"] = fleet.CODEX
-        program = [fleet.CODEX, "--no-daemon", "resume", record["codex_session"]]
+        model_flags = ["-m", saved_model] if saved_model else []
+        program = [fleet.CODEX, "--no-daemon", "resume", record["codex_session"], *model_flags]
         labels["fleet.session"] = record["session"]
         labels["codex.session"] = record["codex_session"]
     else:

@@ -55,6 +55,15 @@ esac
             self.assertEqual(done.returncode, 0, done.stderr)
             self.assertNotIn("label t1 codex.session=abc-123", self.calls_made())
 
+    def test_it_skips_a_codex_session_nested_in_the_delegate_terminal(self):
+        stdin = json.dumps({"session_id": "nested-id", "source": "startup"})
+        skipped = self.run_hook({"fleet.agent": "codex"}, stdin, env={**ENV, "CODEX_THREAD_ID": "parent-id"})
+        self.assertEqual(skipped.returncode, 0, skipped.stderr)
+        self.assertEqual(self.calls_made(), [])
+        own = self.run_hook({"fleet.agent": "codex"}, stdin, env={**ENV, "CODEX_THREAD_ID": "nested-id"})
+        self.assertEqual(own.returncode, 0, own.stderr)
+        self.assertIn("label t1 codex.session=nested-id", self.calls_made())
+
     def test_it_exits_zero_on_bad_input(self):
         for stdin in ("", "not json", json.dumps({"source": "startup"}), json.dumps(["x"])):
             done = self.run_hook({"fleet.agent": "codex"}, stdin)
@@ -135,7 +144,7 @@ esac
         res = self.run_script("--resume", "d1")
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
         launched = run_log.read_text()
-        self.assertIn("codex --no-daemon resume codex-id", launched)
+        self.assertIn("codex --no-daemon resume codex-id -m gpt-test", launched)
         self.assertNotIn("claude", launched.replace("--parent", ""))
         for label in ("fleet.agent=codex", "fleet.session=fleet-id", "codex.session=codex-id", "fleet.model=gpt-test",
                       "fleet.brief=/b/BRIEF.md", "fleet.task=task one", "--name d1"):

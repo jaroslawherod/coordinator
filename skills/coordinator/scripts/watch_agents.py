@@ -118,10 +118,6 @@ def read_fences(text):
     return outside, " " * block[1] + block[0] if block else None
 
 
-def lines_outside_code(text):
-    return [line for _, line in read_fences(text)[0]]
-
-
 def headings_in(numbered_lines):
     """The level and lower-case title, without a closing colon, of each Markdown heading among the lines
     read_fences returns, by line index. A heading inside a list entry is left out."""

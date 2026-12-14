@@ -86,11 +86,17 @@ class TestConfig(unittest.TestCase):
             "pr_limits": {"org/repo": 30},
             "delegate_codex_overrides": ["model_auto_compact_token_limit=300000"],
             "backlog_limit_kb": 50,
+            "runtime": "auto",
+            "domains": {"writing": {"runtime": "herdr", "max_asks": 2}},
         }))
         loaded = config.load_config(p)
         self.assertEqual(loaded["notes_limit_kb"], 50)
         self.assertNotIn("pr_limits", loaded)
         self.assertNotIn("delegate_codex_overrides", loaded)
+        self.assertNotIn("runtime", loaded)
+        writing = config.effective_config("writing", base=loaded, config_path=p)
+        self.assertNotIn("runtime", writing)
+        self.assertEqual(writing["max_asks"], 2)
 
 
 class TestBacklogCheck(unittest.TestCase):

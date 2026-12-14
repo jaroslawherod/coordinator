@@ -1,4 +1,4 @@
-"""Bind a started/restarted coordinator to its domain and regroup surviving delegates."""
+"""Regroup a domain's surviving delegates under its started or restarted coordinator."""
 
 from __future__ import annotations
 
@@ -27,23 +27,12 @@ def _member_agents(herd: fleet.Fleet, domain: str, by_session: dict[str, dict]) 
     return list(selected.values())
 
 
-def regroup_delegates(
-    domain: str,
-    coordinator_address: str,
-    coordinator_session: str | None = None,
-    cwd: str | None = None,
-) -> tuple[list[str], list[tuple[str, str, str]]]:
-    """Persist coordinator binding and re-parent surviving domain delegates.
+def regroup_delegates(domain: str, coordinator_address: str) -> tuple[list[str], list[tuple[str, str, str]]]:
+    """Re-parent surviving domain delegates under the coordinator.
 
     Returns (regrouped_names, failed_items) where each failure is (name, address, error_detail).
     """
     assignments.validate_safe_id(domain, "domain")
-    assignments.save_coordinator(domain, {
-        "session": coordinator_session or "",
-        "runtime": "herdr",
-        "handle": {"address": coordinator_address},
-        "cwd": cwd or "",
-    })
     by_session = {r["session"]: r for r in assignments.load_assignments(domain) if r.get("session")}
     try:
         herd = fleet.Fleet()

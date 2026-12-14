@@ -160,7 +160,7 @@ esac
         )
         self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
         self.assertEqual(brief.read_text(), written)
-        outside_code = "\n".join(watch_agents.lines_outside_code(written))
+        outside_code = "\n".join((line for _, line in watch_agents.read_fences(written)[0]))
         for heading in ("\n## Questions for the user", "`## Issues filed`", "`## Findings`"):
             self.assertEqual(outside_code.count(heading), 1, written)
 

@@ -30,11 +30,9 @@ lists local branches whose work is on a base branch or whose PR merged, or
 deletes the named ones and prints each one's hash.
 """
 import argparse
-import json
 import os
 import subprocess
 import sys
-import time
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.realpath(__file__)), "..", "..", "coordinator", "scripts"))

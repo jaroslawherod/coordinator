@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Wait until something in a coordinator's fleet needs attention, then exit. watch_help.py is its help."""
 import argparse
-import json
 import os
 import re
 import shutil
@@ -33,7 +32,7 @@ from slot_watch import SlotWatch  # noqa: E402
 from update_check import update_line  # noqa: E402
 from waiting_label import declare_waiting  # noqa: E402
 from watch_cache import (StateSaver, failures_carried_over, github_blind_line,  # noqa: E402
-                         load_json as load, pr_poll_delay, prune_state, save_json_atomic as save)
+                         load_json as load, pr_poll_delay, prune_state)
 from watch_default_branch import default_branch_lines  # noqa: E402
 from watch_agents import agent_events, agent_snapshot, ended_delegates, was_ended  # noqa: E402
 import watch_help  # noqa: E402

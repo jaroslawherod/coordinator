@@ -4,10 +4,8 @@ Print the skeleton of a meta-coordinator's reply: one line for each child
 domain with its state, and a Needs you line for each ask or problem that waits
 on the user.
 
-  reply_skeleton.py                         print the skeleton
-  reply_skeleton.py --sent                  a reply covering every domain went out
-  reply_skeleton.py --sent --domain NAME    a reply covering only these domains went
-                                            out; repeatable, by name or domain
+  reply_skeleton.py           print the skeleton
+  reply_skeleton.py --sent    the reply went out
 
 Run it once for each reply. It saves what it printed, and --sent records that
 snapshot as reported, so a change made while you draft shows in the next
@@ -81,7 +79,7 @@ import inbox_state  # noqa: E402
 from coordinator_claim import is_tab_explicitly_named  # noqa: E402
 from fleet import CheckError  # noqa: E402
 from notes_files import domain_files, open_section_of, section_text  # noqa: E402
-from reply_check import NEEDS_YOU_PREFIX, NOTHING_NEW, PLACEHOLDER, STAMP_FILENAME, plain  # noqa: E402
+from reply_check import NEEDS_YOU_PREFIX, NOTHING_NEW, PLACEHOLDER, STAMP_FILENAME  # noqa: E402
 from watch_cache import load_json, save_json_atomic  # noqa: E402
 
 STAMP_FILE = fleet.STATE_DIR / STAMP_FILENAME
@@ -258,44 +256,31 @@ def render(state: dict, reported: dict) -> str:
     return "\n".join(out + [f"{NEEDS_YOU_PREFIX}{ask}" for ask in state["needs_you"]])
 
 
-def mark_sent(terminal: str, covered: list[str]) -> str:
+def mark_sent(terminal: str) -> str:
     with stamp_lock():
         records = read_records()
         pending = records["pending"].get(terminal)
         if not pending:
             raise CheckError("no skeleton was printed from this terminal. Run reply_skeleton.py first")
-        children = pending["children"]
-        if covered:
-            wanted = {plain(name) for name in covered}
-            known = {plain(c["name"]) for c in children} | {plain(c["domain"]) for c in children}
-            unknown = sorted(wanted - known)
-            if unknown:
-                raise CheckError(f"no child domain named {', '.join(unknown)}. The skeleton shows: "
-                                 + ", ".join(c["name"] for c in children))
-            children = [c for c in children if {plain(c["name"]), plain(c["domain"])} & wanted]
         reported = records["reported"].setdefault(pending["portfolio"], {})
-        for child in children:
+        for child in pending["children"]:
             reported[child["domain"]] = dict(state=child["state"], at=pending["at"])
         save_json_atomic(STAMP_FILE, records)
-    return f"recorded {len(children)} of {len(pending['children'])} domains as reported to the user"
+    return f"recorded {len(pending['children'])} domains as reported to the user"
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--sent", action="store_true", help="record that a reply went out")
-    parser.add_argument("--domain", action="append", default=[], metavar="NAME",
-                        help="with --sent: a domain the reply covered, by name or domain; repeatable")
     parser.add_argument("--terminals", metavar="FILE", help="read a saved JSON list of hc get output")
     parser.add_argument("--inbox-store", metavar="FILE", help="read a saved copy of the inbox mod's state")
     args = parser.parse_args()
     try:
-        if args.domain and not args.sent:
-            parser.error("--domain goes with --sent")
         if args.sent:
             terminal = os.environ.get("HC_TERMINAL_ID")
             if not terminal:
                 raise CheckError("HC_TERMINAL_ID is unset: run this in the meta-coordinator's terminal")
-            print(mark_sent(terminal, args.domain))
+            print(mark_sent(terminal))
             return 0
         state = collect(args)
         with stamp_lock():

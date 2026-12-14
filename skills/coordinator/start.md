@@ -59,7 +59,7 @@ cap check in [fleet.md](fleet.md) and sets the labels it describes.
 5. Confirm it started: `hc get <name>` shows `working`. When it does not
    within a minute, read the terminal with `hc read <name>`. A dialog is the
    user's: name the tab. Start the next delegate only after this one shows
-   `working`, so the next cap check counts it. When the agent stops on a
+   `working`, so the next cap check counts it. When a new delegate stops on a
    screen that waits for the user before it starts, `delegate_start.py` types
    nothing, prints the tab and the screen, and exits 3. For Claude Code that
    is the folder trust screen in a new worktree, "Quick safety check". For

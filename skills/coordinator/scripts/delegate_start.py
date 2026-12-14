@@ -32,12 +32,14 @@ get the config's delegate_claude_args, and cannot be resumed with --resume.
 Codex cannot be given a session id, so its terminal carries a fleet-made one
 as fleet.session, and fleet.agent=codex.
 
-When the agent stops on a screen that waits for the user before it starts,
-nothing is typed: the script prints the tab and the screen and exits 3. The
+When a new delegate's agent stops on a screen that waits for the user before
+it starts, nothing is typed: the script prints the tab and the screen and exits 3. The
 user answers it in that tab. For Claude Code that is its folder trust screen,
 "Quick safety check". For Codex it is "Trust this folder?", "Hooks need review"
 or "Update available!". Screen lines that are part of the brief or the
 instructions file are ignored, since the agent may print them once it runs.
+A --resume start reads no screen: the session redraws its earlier transcript,
+which can quote these screens, and its folder was trusted when it first started.
 
 With --resume it starts that existing session again and sends nothing: use it
 for a delegate whose terminal is gone, with the session id from its backlog
@@ -264,11 +266,11 @@ def main() -> int:
             labels["fleet.model"] = chosen_model
         if chosen_effort:
             labels["fleet.effort"] = chosen_effort
-        quoted = [text_of(brief or saved.get("brief")), text_of(instr_path)]
+        quoted = [text_of(brief), text_of(instr_path)]
         started, handle = fleet.start_delegate(
             args.name, cwd, tab_label, labels,
             config.with_delegate_env(program, env=effective["delegate_env"]), coordinator,
-            waiting_screen=lambda screen: waiting_screen(args.agent, screen, quoted),
+            waiting_screen=None if args.resume else lambda screen: waiting_screen(args.agent, screen, quoted),
         )
         address = started["address"]
         if not (started["running"] or live_without_status.process_alive(address)):
@@ -310,9 +312,9 @@ def main() -> int:
           + (resume_tail if args.resume else f"{model_and_effort}; started {started_at}; brief {brief}"))
     if started["waiting_on"]:
         agent_name = fleet.AGENT_NAMES[args.agent]
-        then = "continues the resumed session" if args.resume else "reads the brief"
         print(f"{args.name} waits on {agent_name}'s \"{started['waiting_on']}\" screen in tab \"{tab_label}\" "
-              f"(terminal {address}). Nothing was typed: the user answers it there, and {agent_name} then {then}.")
+              f"(terminal {address}). Nothing was typed: the user answers it there, and {agent_name} then reads the "
+              "brief.")
         return WAITS_ON_THE_USER
     if not started["running"]:
         print(live_without_status.note(address, args.agent))

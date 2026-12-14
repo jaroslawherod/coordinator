@@ -290,13 +290,18 @@ def launch(name: str | None, cwd: str, tab_label: str, space: str, labels: dict[
     return terminal
 
 
+# `hc ls` reports a status as a plain string. A first turn running or finished means the agent passed its startup
+# screens.
+STATUSES_PAST_STARTUP = ("working", "done")
+
+
 def agent_showed_in(address: str, waiting_screen: Callable[[str], str] | None = None) -> tuple[bool, str]:
     """Whether an agent showed in the terminal within SECONDS_TO_WAIT_FOR_AGENT, or else the waiting screen it shows.
 
-    Without waiting_screen, an agent in the terminal's foreground counts as started. With it, only an agent that
-    reports a working status does at once. Until then its screen is read, because Claude Code is the terminal's
-    foreground program while it shows its trust screen. When the wait ends with neither, an agent in the foreground
-    still counts as started.
+    Without waiting_screen, an agent in the terminal's foreground counts as started. With it, an agent counts as
+    started at once only when it reports a working or done status. Otherwise its screen is read first, because
+    Claude Code is the terminal's foreground program while it shows its trust screen. When the wait ends with
+    neither, an agent in the foreground still counts as started.
     """
     deadline = time.time() + SECONDS_TO_WAIT_FOR_AGENT
     listed: dict | None = {}
@@ -312,7 +317,7 @@ def agent_showed_in(address: str, waiting_screen: Callable[[str], str] | None = 
                 return True, ""
         else:
             status = listed.get("status")
-            if (status or {}).get("state") == "working":
+            if status in STATUSES_PAST_STARTUP:
                 return True, ""
             waiting_on = waiting_screen(read_screen(address, 0))
             if waiting_on:

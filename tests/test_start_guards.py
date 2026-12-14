@@ -15,7 +15,7 @@ import brief_additions  # noqa: E402
 import delegate_start  # noqa: E402
 import fleet  # noqa: E402
 
-LISTED_COORDINATOR = {"address": "t1", "agent": "claude-code", "status": {"state": "done"}}
+LISTED_COORDINATOR = {"address": "t1", "agent": "claude-code", "status": "done"}
 
 
 def git(*args: str) -> None:
@@ -65,7 +65,7 @@ esac
 
     def start_claude(self, cwd, *flags: str):
         return self.start(cwd, "--model", "sonnet", *flags,
-                          listed_delegate={"address": "t2", "agent": "claude-code", "status": {"state": "working"}},
+                          listed_delegate={"address": "t2", "agent": "claude-code", "status": "working"},
                           delegate=make_terminal("t2", "d1", "demo", "working"))
 
     def hc_run_line(self) -> str:
@@ -137,7 +137,7 @@ esac
         codex_terminal = dict(make_terminal("t2", "d1", "demo", "working"), state="live",
                               foreground={"pid": 1001, "argv": ["/opt/codex/bin/codex", "--no-daemon"]})
         started = self.start(work, "--agent", "codex", "--model", "gpt-test",
-                             listed_delegate={"address": "t2", "agent": "codex", "status": {"state": "working"}},
+                             listed_delegate={"address": "t2", "agent": "codex", "status": "working"},
                              delegate=codex_terminal, screen=CODEX_WORKING_SCREEN)
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         run_line = self.hc_run_line()
@@ -162,7 +162,7 @@ esac
         work.mkdir()
         codex_terminal = dict(make_terminal("t2", "d1", "demo", "working"), state="live")
         started = self.start(work, "--agent", "codex",
-                             listed_delegate={"address": "t2", "agent": "codex", "status": {"state": "working"}},
+                             listed_delegate={"address": "t2", "agent": "codex", "status": "working"},
                              delegate=codex_terminal, screen=CODEX_WORKING_SCREEN)
         self.assertEqual(started.returncode, 0, started.stdout + started.stderr)
         self.assertIn("codex --no-daemon Read ", self.hc_run_line())
@@ -199,7 +199,8 @@ esac
         waiting = dict(make_terminal("t2", "d1", "demo", "working"), state="live", status=None, exit_code=None,
                        foreground={"pid": 1001, "argv": ["claude", "--model", "sonnet"]})
         started = self.start(work, "--model", "sonnet",
-                             listed_delegate={"address": "t2", "agent": "claude-code", "state": "live"},
+                             listed_delegate={"address": "t2", "agent": "claude-code", "state": "live",
+                                              "status": "idle"},
                              delegate=waiting, screen=CLAUDE_CODE_TRUST_SCREEN)
         self.assertEqual(started.returncode, delegate_start.WAITS_ON_THE_USER, started.stdout + started.stderr)
         waits = [line for line in started.stdout.splitlines() if "Quick safety check" in line]
@@ -227,7 +228,7 @@ esac
         two_days_ago_ms = int((time.time() - 2 * 24 * 3600) * 1000)
         idle = dict(codex, status={"state": "idle"}, status_ms=two_days_ago_ms)
         listed = json.dumps({"terminals": [LISTED_COORDINATOR, {"address": "t2", "agent": "codex",
-                                                                "status": {"state": "idle"}}]})
+                                                                "status": "idle"}]})
         self.sb.write_stub("hc", f"""
 case "$1 $2" in
   "ls "*) echo '{listed}' ;;

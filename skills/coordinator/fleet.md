@@ -13,8 +13,9 @@ and `fleet.domain=<domain>`.
 They find its delegates by the `fleet.domain` label that `delegate_start.py`
 sets, or by a session id in the notes' Open or Later section.
 `delegate_start.py` also sets `fleet.task`, `fleet.model` and
-`fleet.effort` when it has them, and `fleet.brief`, the brief's absolute
-path. The watcher and `delegate_end.py` read the `REPORT.md` beside that
+`fleet.effort` when it has them, `fleet.brief`, the brief's absolute
+path, and `fleet.agent`, `claude` or `codex`. A Codex delegate also gets
+`fleet.session`, the session id the script made for it. The watcher and `delegate_end.py` read the `REPORT.md` beside that
 brief first.
 
 `<scripts>` below is this skill's `scripts/` folder.
@@ -44,53 +45,9 @@ the tab and do not send again.
 
 ## Start a delegate
 
-1. Worktree, in the user's worktree folder. Without a convention of theirs,
-   use `<parent>/worktrees/<repo>/<name>`, where `<parent>` is the folder
-   that holds the repo; fleet-sweep looks there for leftover processes:
-   `git -C <repo> worktree add <parent>/worktrees/<repo>/<name> -b <branch> <base>`.
-   Then install the repo's dependencies in the worktree, the way the repo's
-   own docs or lockfile say, so its checks run there: formatter and linter
-   plugins resolve from the worktree's own folder, not the main checkout's.
-   For a pnpm repo that is `pnpm install --frozen-lockfile --offline`,
-   which hardlinks from the pnpm store and costs little disk.
-   A domain with no repo skips this; the delegate's folder is the domain's.
-2. Brief: write it from brief.md into the worktree's `.scratch/BRIEF.md`.
-3. Start it:
-   `<scripts>/delegate_start.py <name> --task "<task>" --cwd <worktree> --brief <brief path> --model <sonnet|opus|fable> [--effort <low|medium|high|xhigh|max>]`.
-   It runs the cap check, starts Claude Code in a new terminal named
-   `<name>` with the brief as its first message, and opens the tab
-   "<domain> [<task>]". The terminal is your child, so the app lists the
-   delegate under you, and it keeps running when your session ends. When the
-   brief lacks any of the three report headings of brief.md, it first adds
-   to the brief file. A brief with its own "Report" heading gets only
-   brief.md's list of the missing headings and its lead sentence, at the end
-   of that section. Any other brief gets brief.md's Report section appended,
-   without the entries for headings the brief already has. A code block or HTML
-   comment the brief leaves open is closed before anything is added after it.
-   It also adds, once, a line saying that Claude Code's permission check
-   stops at a shell command it cannot fully parse, so the delegate runs one
-   literal command per shell call.
-   When Git
-   does not ignore `.scratch/` in the worktree, it adds it to the repo's
-   `info/exclude`. Pick the model for each task from its
-   brief, with no default: the cheapest model that will do this task well.
-   A brief that settles what to build and how to check it needs less than
-   one that leaves design, ambiguous requirements or a hard diagnosis to the
-   delegate. Say in one line why you chose the model, in the reply that
-   names the tab. Pass `fable` or `--effort` only when
-   the user names them: without `--effort` the delegate runs at the effort
-   in their Claude Code settings. Every delegate also gets the config's
-   `delegate_claude_args`, such as `["--autocompact", "300000"]` to compact
-   earlier and keep each response cheaper, and the environment variables in
-   the config's `delegate_env`.
-4. Write the handle the script prints in the task's item in Open. It holds
-   the name, terminal address, tab label, worktree, branch, session id and
-   model.
-5. Confirm it started: `hc get <name>` shows `working`. When it does not
-   within a minute, read the terminal with `hc read <name>`. A dialog,
-   including the folder trust prompt in a new worktree, is the user's: name
-   the tab. Start the next delegate only after this one shows `working`, so
-   the next cap check counts it.
+Follow [start.md](start.md). It covers the worktree, the brief,
+`delegate_start.py` for a Claude Code or Codex delegate, and its first
+minute.
 
 ## Watch
 

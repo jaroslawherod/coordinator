@@ -3,9 +3,9 @@ What the coordinator scripts share: who the coordinators and their delegates
 are, which repos a domain works in, and which delegates were ended.
 
 The fleet runs in herdr-core terminals, read with `hc`. An agent is a live
-terminal whose foreground program is Claude Code, or reports a status, as
-coding agents do and shells do not. Each one carries its terminal address,
-such as t7, which `hc send`, `hc read` and `hc get` take.
+terminal whose foreground program is Claude Code or Codex, or reports a
+status, as coding agents do and shells do not. Each one carries its terminal
+address, such as t7, which `hc send`, `hc read` and `hc get` take.
 
 A coordinator is the agent whose terminal carries the labels
 fleet.role=coordinator and fleet.domain=<domain>. notes_files.py says
@@ -16,6 +16,11 @@ The user's settings come from config.py.
 A delegate belongs to a domain when its terminal carries
 fleet.domain=<domain>, or carries no fleet.domain label and the notes'
 Open or Later section names its session id. delegate_start.py sets the label.
+
+A Claude Code delegate's session is the one Claude Code keeps a file for. A
+Codex delegate cannot be given a session id when it starts, so
+delegate_start.py makes one and writes it on its terminal as fleet.session,
+with fleet.agent=codex.
 
 An ended delegate is one its coordinator closed with delegate_end.py. Its
 record in <state_dir>/ended/ holds what resuming it needs.
@@ -35,8 +40,8 @@ import time
 import unicodedata
 import uuid
 from pathlib import Path
+from typing import Callable
 from assignments import overlay_assignments
-from background_tasks import only_waiting, still_running
 from check_error import CheckError
 from claude_transcripts import (
     HOME,
@@ -54,8 +59,20 @@ from config import CONFIG, CONFIG_FILE
 from notes_files import NOTES_DIR, DomainFiles, domain_files, domains_in, open_and_later, section_text, why_not_a_domain
 from repos import backlog_repos, boundary_repos, git, names_pull_request, repo_of
 import terminal_snapshot
-from fleet_sessions import ENDED_DIR, ended_record_path, ended_records, session_of, session_of_process
-from terminal_fields import label_count, session_in_arguments, status_since
+from fleet_sessions import ENDED_DIR, ended_record_path, ended_records, session_of
+from terminal_agents import (
+    AGENT_COMMANDS,
+    AGENT_PROGRAM,
+    CLAUDE,
+    CODEX,
+    SETTLED_STATUSES,
+    agent_started_from_its_shell,
+    as_agent,
+    foreground_command,
+    program_of,
+    quiet_since,
+    runs_an_agent,
+)
 
 BACKLOG_DIR = NOTES_DIR
 BRIEFS_DIR = BACKLOG_DIR / "briefs"
@@ -68,8 +85,6 @@ IDLE_BEFORE_ENDING = dt.timedelta(hours=CONFIG["idle_hours"])
 SHORT_SESSION_ID = 8
 COMMAND_TIMEOUT_SECONDS = 60
 SEND_TIMEOUT_SECONDS = COMMAND_TIMEOUT_SECONDS + 60
-AGENT_PROGRAM = "claude-code"
-CLAUDE = "claude"
 HC_NOT_FOUND = 3
 DELEGATE_FLAGS = [str(arg) for arg in CONFIG["delegate_claude_args"]]
 TERMINAL_NAME = re.compile(r"[a-z0-9_-]{1,32}")
@@ -97,55 +112,6 @@ def age(since: dt.datetime | None, now: dt.datetime) -> str:
     if minutes < 60 * 48:
         return f"{minutes / 60:.0f}h"
     return f"{minutes / 60 / 24:.0f}d"
-
-
-def as_agent(terminal: dict) -> dict:
-    """One agent, from a terminal as `hc get` prints it."""
-    labels = terminal.get("labels") or {}
-    foreground = terminal.get("foreground") or {}
-    status = terminal.get("status") or {}
-    has_own_tab = bool(labels.get("herdr.tab"))
-    return dict(
-        address=terminal["address"],
-        name=terminal.get("name"),
-        status=status.get("state"),
-        status_since=status_since(terminal),
-        still_running=still_running(terminal),
-        only_waiting=only_waiting(terminal),
-        turn=terminal.get("turn"),
-        cwd=foreground.get("cwd") or terminal.get("cwd") or "",
-        parent=terminal.get("parent"),
-        session=(session_of_process(foreground.get("pid")) or labels.get("inbox.session")
-                 or session_in_arguments(foreground.get("argv") or [])),
-        program=CLAUDE,
-        agent_in_foreground=agent_started_from_its_shell(terminal),
-        role=labels.get("fleet.role"),
-        domain=labels.get("fleet.domain"),
-        fleet_parent=labels.get("fleet.parent"),
-        inbox_title=labels.get("inbox.title"),
-        task=labels.get("fleet.task"),
-        brief=labels.get("fleet.brief"),
-        model=labels.get("fleet.model"),
-        effort=labels.get("fleet.effort"),
-        runtime="herdr",
-        tab_label=(labels.get("where") or "").split(" / ", 1)[-1] if has_own_tab else "",
-        space=labels.get("herdr.space"),
-        tab=labels.get("herdr.tab"),
-        inbox_asks=label_count(labels, "inbox.needs-you"),
-        inbox_findings=label_count(labels, "inbox.findings"),
-        inbox_status=labels.get("inbox.status") or "",
-    )
-
-
-def runs_an_agent(listed_terminal: dict) -> bool:
-    """A terminal as `hc ls` lists it: its foreground program is Claude Code, or reports a status."""
-    return listed_terminal.get("agent") == AGENT_PROGRAM or listed_terminal.get("status") is not None
-
-
-def agent_started_from_its_shell(terminal: dict) -> bool:
-    """`hc ls` lists such a terminal by its shell, with no status; `hc get` shows the agent in the foreground."""
-    argv = (terminal.get("foreground") or {}).get("argv") or []
-    return bool(argv) and os.path.basename(argv[0]) == CLAUDE
 
 
 def listed_terminals() -> list[dict]:
@@ -300,7 +266,8 @@ LOGIN_SHELL_THAT_OUTLIVES_ITS_COMMAND = [SHELL, "-lic", '"$@"; exec "$0" -li', S
 
 
 def launch(name: str | None, cwd: str, tab_label: str, space: str, labels: dict[str, str], program: list[str],
-           parent: str | None, tab: str | None = None) -> dict:
+           parent: str | None, tab: str | None = None,
+           waiting_screen: Callable[[str], str] | None = None) -> dict:
     """Start a coding agent in a new herdr-core terminal shown in the Herdr app.
 
     program is the agent's command and its arguments, such as ["claude",
@@ -311,7 +278,9 @@ def launch(name: str | None, cwd: str, tab_label: str, space: str, labels: dict[
     terminal joins the tab with that id, or gets a new one, and asks for the
     tab to be named tab_label (tab_request). Returns the new terminal as
     `hc get` prints it, with `running` false when no agent showed in it: `hc run` returns before
-    the agent starts, and the terminal ends at once when it cannot.
+    the agent starts, and the terminal ends at once when it cannot. waiting_screen names the
+    screen a terminal's text shows when the agent waits on the user before it starts, or returns
+    "". With it, the wait ends once such a screen shows, and `waiting_on` holds its name.
     """
     if name is not None and not TERMINAL_NAME.fullmatch(name):
         raise CheckError(f"{name!r} is not a terminal name: 1 to 32 of a-z, 0-9, - and _")
@@ -328,11 +297,15 @@ def launch(name: str | None, cwd: str, tab_label: str, space: str, labels: dict[
         terminal = terminal_or_none(started["address"]) or dict(started, labels=all_labels)
     except CheckError:
         terminal = dict(started, labels=all_labels)
-    terminal["running"] = agent_showed_in(started["address"])
+    terminal["running"], terminal["waiting_on"] = agent_showed_in(started["address"], waiting_screen)
     return terminal
 
 
-def agent_showed_in(address: str) -> bool:
+def agent_showed_in(address: str, waiting_screen: Callable[[str], str] | None = None) -> tuple[bool, str]:
+    """Whether an agent showed in the terminal within SECONDS_TO_WAIT_FOR_AGENT, or else the waiting screen it shows.
+
+    An agent that reports a status is past its startup screens, so its screen is not read.
+    """
     deadline = time.time() + SECONDS_TO_WAIT_FOR_AGENT
     while time.time() < deadline:
         try:
@@ -340,16 +313,20 @@ def agent_showed_in(address: str) -> bool:
         except CheckError:
             listed = {}
         if listed is None:
-            return False
+            return False, ""
         if runs_an_agent(listed):
-            return True
+            return True, ""
+        waiting_on = waiting_screen(read_screen(address, 0)) if waiting_screen else ""
+        if waiting_on:
+            return False, waiting_on
         time.sleep(1)
-    return False
+    return False, ""
 
 
 def read_screen(address: str, lines: int | None = None) -> str:
-    """What `hc read` prints for a terminal, or "" when it fails or runs past the timeout."""
-    command = ["hc", "read", *(["--lines", str(lines)] if lines else []), address]
+    """What `hc read` prints for a terminal, or "" when it fails or runs past the timeout. lines=0 reads only the
+    visible screen, which sends the terminal no scroll input."""
+    command = ["hc", "read", *(["--lines", str(lines)] if lines is not None else []), address]
     try:
         return subprocess.run(command, capture_output=True, text=True, timeout=COMMAND_TIMEOUT_SECONDS).stdout
     except (OSError, subprocess.TimeoutExpired):
@@ -393,13 +370,13 @@ def check_runtime(named: str | None) -> None:
 
 
 def start_delegate(name: str, cwd: str, tab_label: str, labels: dict[str, str], program: list[str],
-                   coordinator: dict) -> tuple[dict, dict]:
+                   coordinator: dict, waiting_screen: Callable[[str], str] | None = None) -> tuple[dict, dict]:
     """Start a delegate in a new tab in its coordinator's space, as the coordinator's child.
 
     Returns the terminal launch() returns, and the handle its assignment record keeps.
     """
     space, parent = coordinator["space"], coordinator["address"]
-    terminal = launch(name, cwd, tab_label, space, labels, program, parent=parent)
+    terminal = launch(name, cwd, tab_label, space, labels, program, parent=parent, waiting_screen=waiting_screen)
     tab = (terminal.get("labels") or {}).get("herdr.tab")
     return terminal, {"address": terminal["address"], "space": space, "tab": tab, "parent": parent}
 

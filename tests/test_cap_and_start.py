@@ -7,6 +7,7 @@ import unittest
 from tests.helpers import COORD_SCRIPTS, Sandbox, add_script_paths, make_terminal
 
 add_script_paths()
+import brief_additions  # noqa: E402
 import delegate_start  # noqa: E402
 import watch_agents  # noqa: E402
 
@@ -143,7 +144,7 @@ esac
         self.assertIn(f"--label fleet.brief={brief.resolve()}", run_log.read_text())
         written = brief.read_text()
         self.assertTrue(written.startswith("# Brief\n"), written)
-        self.assertIn(f"~~~~text\n## Findings\n~~~~\n\n{delegate_start.SHELL_COMMANDS_LINE}\n\n## Report\n", written)
+        self.assertIn(f"~~~~text\n## Findings\n~~~~\n\n{brief_additions.SHELL_COMMANDS_LINE}\n\n## Report\n", written)
         self.assertIn("`## Findings`", written)
         self.assertIn("`## Issues filed`", written)
         self.assertEqual(written.count("## Questions for the user"), 1, written)
@@ -168,11 +169,6 @@ esac
         self.assertIn("unrecognized arguments", cap_for_pr.stderr)
         cap_asked = self.sb.run_script(COORD_SCRIPTS / "delegate_cap.py", "--user-asked", "do it")
         self.assertIn("unrecognized arguments", cap_asked.stderr)
-        start_codex = self.sb.run_script(
-            COORD_SCRIPTS / "delegate_start.py", "d1", "--task", "t", "--cwd", "/tmp",
-            "--brief", "/tmp/b", "--agent", "codex",
-        )
-        self.assertIn("unrecognized arguments", start_codex.stderr)
 
     def test_a_delegate_with_only_leftover_background_tasks_does_not_count_as_working(self):
         coord = make_terminal("t1", None, "demo", "done", role="coordinator")
@@ -216,7 +212,7 @@ esac
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertIn("leftover tasks stopped with it", ended.stdout)
 
-    def test_delegate_end_refuses_legacy_codex_record(self):
+    def test_delegate_end_gives_an_old_codex_record_its_exact_resume_command_before_its_cap_check(self):
         ended_dir = self.sb.state_dir / "ended"
         ended_dir.mkdir(parents=True)
         work = self.sb.root / "wt"
@@ -243,7 +239,8 @@ esac
             env_extra={"HC_TERMINAL_ID": "t1"},
         )
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
-        self.assertIn("codex resume codex-sess-1", res.stdout + res.stderr)
+        self.assertIn(f"`codex resume codex-sess-1` in {work}", res.stdout + res.stderr)
+        self.assertFalse((self.sb.state_dir / "cap-checks.jsonl").exists())
 
     def test_delegate_end_preserves_effort_and_zero_turn_model_on_resume(self):
         work = self.sb.root / "wt"

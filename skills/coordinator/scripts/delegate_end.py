@@ -7,7 +7,7 @@ End a delegate that has gone quiet, and resume it when something arrives.
   delegate_end.py --resume <agent>  bring an ended delegate back
 
 Run it from the coordinator's terminal. Ending stops the delegate's Claude
-Code process and removes its herdr-core terminal, which closes its tab. Its
+Code or Codex process and removes its herdr-core terminal, which closes its tab. Its
 worktree, branch, item in the notes and transcript stay, and so do the questions,
 tasks and findings in its inbox. fleet_status.py keeps listing it, as ended. The record in
 <state_dir>/ended/, named by its session id, holds what resuming
@@ -15,6 +15,10 @@ needs, with the text its terminal showed.
 
 A delegate whose turn ended while a background task it started still runs counts as
 idle. Ending it stops that task with the session.
+
+How long a delegate has been quiet comes from its Claude Code transcript. A
+Codex delegate has none these scripts read, so for one that is settled it is
+the time herdr-core last saw its status change.
 
 Ending refuses a delegate that is working, one stopped on a dialog, and one
 that is not yours. It also refuses:
@@ -37,7 +41,8 @@ that is not yours. It also refuses:
 Resuming starts the same session in a new terminal and tab with the same
 name and tab label, in the delegate's folder, with the delegate flags. It
 runs the cap check first, since a resumed delegate counts toward your three.
-Send the delegate its work afterwards.
+Send the delegate its work afterwards. A Codex delegate is not resumed here:
+the refusal says how to resume it with `codex resume` in its folder.
 
 Exit status: 0 done, 1 refused, 2 the command could not run.
 """
@@ -67,10 +72,6 @@ THIS_SCRIPT = f"{fleet.SCRIPTS}/delegate_end.py"
 
 class Refused(Exception):
     pass
-
-
-def quiet_since(agent: dict, now: dt.datetime) -> dt.datetime | None:
-    return fleet.last_response(fleet.session_of(agent), now)
 
 
 def counted(count: int, noun: str) -> str:
@@ -118,7 +119,7 @@ def list_idle(herd: fleet.Fleet, domain: str, now: dt.datetime) -> int:
         agent = member["agent"]
         if agent["status"] == "blocked" or is_working(agent):
             continue
-        since = quiet_since(agent, now)
+        since = fleet.quiet_since(agent, now)
         if since is None or now - since < idle_window:
             continue
         items = sum(count for count, _ in inbox_state.inbox_items(agent)) if inbox_enabled else 0
@@ -135,7 +136,8 @@ def list_idle(herd: fleet.Fleet, domain: str, now: dt.datetime) -> int:
         relay = f"   {held}: relay first, then add --relayed" if held else ""
         print(f"  {THIS_SCRIPT} {name}   # [{task}] quiet {age(since, now)}{relay}")
     print("Each keeps its worktree, branch and item in the notes. Resume one with --resume <agent> "
-          "when a review, an answer or a check result arrives for it.")
+          "when a review, an answer or a check result arrives for it, or a Codex one with `codex resume` in its "
+          "folder.")
     return 0
 
 
@@ -170,9 +172,11 @@ def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: 
         raise Refused(f"{name} is working")
     if agent["status"] == "blocked":
         raise Refused(f"{name} is stopped on a dialog or a question, which is the user's to answer")
-    since = quiet_since(agent, now)
+    since = fleet.quiet_since(agent, now)
     if since is None and not end_now:
-        raise Refused(f"no model response found in {name}'s transcript, so how long it has been quiet is unknown; "
+        where = ("no settled status from its Codex session" if agent.get("program") == fleet.CODEX
+                 else f"no model response found in {name}'s transcript")
+        raise Refused(f"{where}, so how long it has been quiet is unknown; "
                       "pass --now to end it anyway")
     if since is not None and now - since < idle_window and not end_now:
         raise Refused(f"{name} responded {age(since, now)} ago, under {_idle_phrase(effective['idle_hours'])}; pass --now to end it anyway")
@@ -194,6 +198,7 @@ def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: 
         effort=existing.get("effort") or agent.get("effort") or terminal_labels.get("fleet.effort"),
         cwd=agent["cwd"], repo=slug, branch=branch, ended_at=now.isoformat(),
         quiet_since=since.isoformat() if since else None, terminal_text=terminal_text,
+        session_made_by_fleet=terminal_labels.get("fleet.session") == session_id,
     )
     if not record["session"]:
         raise CheckError(f"no session id found for {name}, so it could not be resumed. To end it anyway, run "
@@ -210,8 +215,13 @@ def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: 
         print(f"{name}'s session ended, but its terminal record stayed: {error}")
     assignments.remove_assignment(record["session"], expected_address=agent["address"])
     stopped = f" Its leftover tasks stopped with it ({agent['still_running']})." if agent.get("still_running") else ""
-    print(f"ended {name}.{stopped} Its worktree, branch and item in the notes stay. Resume it with:\n"
-          f"  {THIS_SCRIPT} --resume {name}")
+    if agent.get("program") != fleet.CODEX:
+        how_to_resume = f"\n  {THIS_SCRIPT} --resume {name}"
+    elif record["session_made_by_fleet"]:
+        how_to_resume = f" `codex resume` in {agent['cwd']}, picking its session from the list"
+    else:
+        how_to_resume = f" `codex resume {record['session']}` in {agent['cwd']}"
+    print(f"ended {name}.{stopped} Its worktree, branch and item in the notes stay. Resume it with:{how_to_resume}")
     return 0
 
 
@@ -224,6 +234,10 @@ def resume(herd: fleet.Fleet, domain: str, name: str) -> int:
     path = fleet.ended_record_path(record["session"])
     if record["domain"] != domain:
         raise Refused(f"{name} is {record['domain']}'s delegate; only its own coordinator resumes it")
+    if record.get("program") == fleet.CODEX:
+        how = ("`codex resume` and pick its session from the list" if record.get("session_made_by_fleet")
+               else f"`codex resume {record['session']}`")
+        raise Refused(f"{name} ran Codex, which delegate_end.py does not resume. Run {how} in {record['cwd']}")
     effective = config.effective_config(domain)
     live = next((a for a in herd.agents if fleet.session_of(a) == record["session"]), None)
     if live is not None:
@@ -279,9 +293,6 @@ def resume(herd: fleet.Fleet, domain: str, name: str) -> int:
         raise Refused(f"another live agent is already named {name}")
     task = record.get("task") or name
     tab_label = record.get("tab_label") or f"{domain} [{task}]"
-    if record.get("program") == "codex":
-        raise Refused(f"{name}'s ended record is a Codex session, which delegate_end.py no longer supports. "
-                      f"Resume manually with `codex resume {record['session']}`")
     saved_model = record.get("model")
     saved_effort = record.get("effort")
     model_flags = ["--model", saved_model] if saved_model and not record.get("quiet_since") else []
@@ -327,7 +338,7 @@ def resume(herd: fleet.Fleet, domain: str, name: str) -> int:
         ) from error
     path.unlink()
     if not started["running"]:
-        print(live_without_status.note(address))
+        print(live_without_status.note(address, fleet.CLAUDE))
     print(f"resumed {name} as terminal {address}, tab \"{tab_label}\". Send it the work with:\n"
           f"  {fleet.SCRIPTS}/delegate_cap.py --to {name} --send \"<what arrived>\"")
     return 0

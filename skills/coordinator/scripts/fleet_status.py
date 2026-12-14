@@ -181,7 +181,7 @@ def collect(args: argparse.Namespace, quick: bool = False) -> dict:
             claimed.add((slug, pr["number"]))
         delegates.append(dict(
             task=task, name=agent.get("name"), address=agent["address"], session=session_id[:8], status=status,
-            last_response=None if status == "working" or quick else fleet.last_response(session_id, now),
+            last_response=None if status == "working" or quick else fleet.quiet_since(agent, now),
             status_since=agent.get("status_since"),
             cwd=cwd, repo=slug, branch=branch, commit=commit, pr=pr,
             problem=None if quick else repo_of(cwd, checkout)[3], **extra,

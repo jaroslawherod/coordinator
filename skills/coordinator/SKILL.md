@@ -28,7 +28,8 @@ leaves out.
 | File | Read it when |
 |---|---|
 | [notes.md](notes.md) | You create a domain's notes, decide where text that outlives a turn goes, get a `rule ·` or `OVER` line about the notes, trim them, or meet friction with the coordinator skills |
-| [fleet.md](fleet.md) | You start, message, end or resume a delegate, arm the watcher, handle a line it prints, answer a question about the whole domain, or reach another coordinator |
+| [start.md](start.md) | You start a delegate |
+| [fleet.md](fleet.md) | You message, end or resume a delegate, arm the watcher, handle a line it prints, answer a question about the whole domain, or reach another coordinator |
 | [brief.md](brief.md) | You write a delegate's brief |
 | [restart.md](restart.md) | The user, another coordinator or `coordinator_restart.py` asks for a restart |
 | The fleet-sweep skill | At Start, after compaction or a restart, when the watcher fires, when a delegate's task finishes, and before every status reply |
@@ -184,7 +185,7 @@ delegate:
 - Ask the user only what changes the whole brief; a later choice becomes a
   stop point in the brief. When they asked for the item, starting needs no
   further yes; the reply names the tab and the brief's goal.
-- Start every delegate with `scripts/delegate_start.py`, as fleet.md says.
+- Start every delegate with `scripts/delegate_start.py`, as start.md says.
   A bare `hc run` sets no label, runs no cap check and leaves no record
   when the delegate ends.
 - One worktree per delegate, one delegate per checkout. Two that would touch

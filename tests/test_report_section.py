@@ -17,7 +17,7 @@ class TestReportSection(unittest.TestCase):
         self.sb.cleanup()
 
     def add_to(self, brief):
-        res = self.sb.run_python(f"import delegate_start; print(delegate_start.add_report_section({str(brief)!r}, 't1'))")
+        res = self.sb.run_python(f"import brief_additions; print(brief_additions.add_report_section({str(brief)!r}, 't1'))")
         self.assertEqual(res.returncode, 0, res.stderr)
         return res.stdout.strip()
 

@@ -158,7 +158,7 @@ class TestEndAndResumeRegressions(unittest.TestCase):
         with mock.patch.object(config, "CONFIG", config.load_config(self.sb.config_path)), \
              mock.patch.object(fleet_sessions, "ENDED_DIR", ended_dir), \
              mock.patch.object(assignments, "CONFIG", config.load_config(self.sb.config_path)), \
-             mock.patch.object(delegate_end, "quiet_since", return_value=old_ts), \
+             mock.patch.object(fleet, "quiet_since", return_value=old_ts), \
              mock.patch.object(fleet, "run", side_effect=fleet.CheckError("hc read timed out")), \
              mock.patch.object(fleet, "end_terminal", side_effect=lambda addr: stop_calls.append(addr)), \
              mock.patch.object(delegate_end.inbox_state, "inbox_items", return_value=[]):
@@ -169,7 +169,7 @@ class TestEndAndResumeRegressions(unittest.TestCase):
         with mock.patch.object(config, "CONFIG", config.load_config(self.sb.config_path)), \
              mock.patch.object(fleet_sessions, "ENDED_DIR", ended_dir), \
              mock.patch.object(assignments, "CONFIG", config.load_config(self.sb.config_path)), \
-             mock.patch.object(delegate_end, "quiet_since", return_value=old_ts), \
+             mock.patch.object(fleet, "quiet_since", return_value=old_ts), \
              mock.patch.object(fleet, "run", return_value=long_raw), \
              mock.patch.object(fleet, "terminal_or_none", return_value={"address": "t7", "labels": {"fleet.model": "sonnet"}}), \
              mock.patch.object(fleet, "end_terminal"), \

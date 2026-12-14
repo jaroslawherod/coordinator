@@ -44,7 +44,7 @@ def rule_lines(domain, later_reviewed=None):
         agent = member["agent"]
         if agent["status"] == "blocked" or is_working(agent):
             continue
-        responded = fleet.last_response(fleet.session_of(agent), now)
+        responded = fleet.quiet_since(agent, now)
         if responded and now - responded >= idle_window:
             quiet += 1
     if quiet:

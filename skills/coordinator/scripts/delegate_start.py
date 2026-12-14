@@ -3,21 +3,38 @@
 Start a delegate in its own Herdr app tab, listed under its coordinator.
 
   delegate_start.py <name> --task "<task>" --cwd <worktree> --brief <path> --model sonnet|opus|fable [--effort <effort>]
+  delegate_start.py <name> --task "<task>" --cwd <worktree> --brief <path> --agent codex [--model <Codex model>]
   delegate_start.py <name> --task "<task>" --cwd <worktree> --resume <session id> [--model sonnet|opus|fable] [--effort <effort>]
 
 Run it from the coordinator's terminal, after the worktree and the brief
-exist. It runs the cap check, then starts Claude Code in a new herdr-core
-terminal whose first message is "Read <brief> and do what it says." When
+exist. It runs the cap check, then starts Claude Code, or Codex with
+--agent codex, in a new herdr-core terminal whose first message is
+"Read <brief> and do what it says." When
 the brief lacks any of the report headings "## Questions for the user",
 "## Issues filed" and "## Findings", it first adds to the brief file. A brief
 with its own "Report" heading gets only brief.md's list of the missing
 headings and its lead sentence, at the end of that section. Any other brief
 gets brief.md's Report section appended, with your terminal's address in it and without
 the entries for headings the brief already has. A code block or HTML comment
-the brief leaves open is closed before anything is added after it. It
-also adds, once, a line on the shell commands Claude Code's permission check
-stops at, before the brief's Report heading or at its end. With
---resume it starts that existing session again and sends nothing: use it
+the brief leaves open is closed before anything is added after it. For a
+Claude Code delegate it also adds, once, a line on the shell commands Claude
+Code's permission check stops at, before the brief's Report heading or at its
+end.
+
+A new delegate's --cwd may not be inside a repo's main checkout, the working
+tree a repo was cloned into: create a linked worktree for it. A domain that
+works in a shared main checkout on purpose, such as a dotfiles repo, passes
+--in-main-checkout. A linked worktree and a folder outside Git need neither.
+
+A Codex delegate runs `codex --no-daemon`, with `-m <model>` when --model is
+given and Codex's own default model otherwise. It takes no --effort, does not
+get the config's delegate_claude_args, and cannot be resumed with --resume.
+Codex cannot be given a session id, so its terminal carries a fleet-made one
+as fleet.session, and fleet.agent=codex. When Codex stops on a screen that
+waits for the user, such as "Hooks need review", nothing is typed: the script
+prints the tab and the screen and exits 3. The user answers it in that tab.
+
+With --resume it starts that existing session again and sends nothing: use it
 for a delegate whose terminal is gone, with the session id from its backlog
 handle. A delegate ended with delegate_end.py comes back with
 `delegate_end.py --resume <name>`. The terminal is this coordinator's child,
@@ -36,7 +53,8 @@ from the ended record, when there is one.
 It prints the delegate's handle. Write that line in the task's item in
 your notes' Open section.
 
-Exit status: 0 started, 1 refused by the cap check, 2 the start could not run.
+Exit status: 0 started, 1 refused by the cap check, 2 the start could not run,
+3 started, but Codex waits on a screen the user must answer.
 """
 
 from __future__ import annotations
@@ -55,125 +73,25 @@ import assignments  # noqa: E402
 import config  # noqa: E402
 import fleet  # noqa: E402
 import live_without_status  # noqa: E402
-import watch_agents  # noqa: E402
+from brief_additions import add_report_section, add_shell_commands_line  # noqa: E402
 from fleet import CheckError  # noqa: E402
 
 CLAUDE_CODE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
-BRIEF_TEMPLATE = Path(__file__).resolve().parent.parent / "brief.md"
-SHELL_COMMANDS_LINE = (
-    "Claude Code's permission check stops for the user's answer at a shell command it cannot fully parse, such as "
-    "`sh -c`, or `rm` on a variable or a glob. Run one literal command per shell call, and put a multi-step check "
-    "in a `.scratch/` script that you run with `sh <file>`."
-)
+CLAUDE_CODE_MODELS = ("sonnet", "opus", "fable")
+WAITS_ON_THE_USER = 3
+CODEX_WAITING_SCREENS = ("Trust this folder?", "Hooks need review", "Update available!")
+def codex_waiting_screen(screen: str) -> str:
+    """The title of the Codex screen that waits for the user before it starts, or ""."""
+    lowered = " ".join(screen.lower().split())
+    return next((title for title in CODEX_WAITING_SCREENS if title.lower() in lowered), "")
 
 
-def report_section(coordinator_address: str) -> str:
-    """brief.md's Report section, from its heading to the end of the brief template's code block."""
-    lines = BRIEF_TEMPLATE.read_text(encoding="utf-8").splitlines()
-    if "## Report" not in lines:
-        raise CheckError(f"no \"## Report\" line in {BRIEF_TEMPLATE}")
-    section = []
-    for line in lines[lines.index("## Report"):]:
-        if line.startswith("```"):
-            break
-        section.append(line)
-    return "\n".join(section).strip().replace("<coordinator's address>", coordinator_address)
-
-
-def without_headings(section: str, present: list[str]) -> str:
-    """The Report section without its list entries for the report headings the brief already has."""
-    entry_starts = tuple(f"- `## {title}`" for title in present)
-    kept, dropping = [], False
-    for line in section.splitlines():
-        if not line.startswith("  "):
-            dropping = line.lower().startswith(entry_starts)
-        if not dropping:
-            kept.append(line)
-    return "\n".join(kept).replace("these three headings", "these headings")
-
-
-def heading_list(section: str) -> str:
-    """The part of brief.md's Report section that asks for the report headings: its lead sentence and list."""
-    lines = section.splitlines()
-    start = next((number for number, line in enumerate(lines) if line.startswith("Then add these")), None)
-    if start is None:
-        raise CheckError(f"no \"Then add these\" line in the Report section of {BRIEF_TEMPLATE}")
-    kept, in_list = [], False
-    for line in lines[start:]:
-        if in_list and not line.strip():
-            break
-        in_list = in_list or line.startswith("- ")
-        kept.append(line)
-    return "\n".join(kept).replace("Then add these", "In `REPORT.md` beside this brief, add these", 1)
-
-
-def add_report_section(brief: str, coordinator_address: str) -> bool:
-    """Add the report headings a brief lacks. True when it did.
-
-    A brief with its own "Report" section gets only the list of missing headings and its lead sentence, at the
-    end of that section. Any other brief gets brief.md's Report section appended.
-    """
-    path = Path(brief)
-    with path.open(encoding="utf-8", newline="") as opened:
-        text = opened.read()
-    outside_code, closing_line = watch_agents.read_fences(text)
-    words = " ".join(" ".join(line for _, line in outside_code).split()).lower()
-    headings = watch_agents.headings_in(outside_code)
-    titles = {title for _, title in headings.values()}
-    present = [title for title, _, _ in watch_agents.REPORT_HEADINGS
-               if title in titles or f"`## {title}`" in words]
-    if len(present) == len(watch_agents.REPORT_HEADINGS):
-        return False
-    section = report_section(coordinator_address)
-    own = next(((number, level) for number, (level, title) in headings.items() if title == "report"), None)
-    if own:
-        section = heading_list(section)
-    if present:
-        section = without_headings(section, present)
-    after_own = None
-    if own:
-        after_own = next((number for number, (level, _) in headings.items() if number > own[0] and level <= own[1]),
-                         None)
-    lines = text.splitlines(keepends=True)
-    head, tail = "".join(lines[:after_own]), "" if after_own is None else "".join(lines[after_own:])
-    line_break = "\r\n" if "\r\n" in text else "\n"
-    addition = "" if head.endswith(("\n", "\r")) else line_break
-    if closing_line and not tail:
-        addition += closing_line + line_break
-    if (head + addition).splitlines()[-1:] != [""]:
-        addition += line_break
-    addition += section.replace("\n", line_break) + line_break
-    if tail:
-        addition += line_break
-    with path.open("w", encoding="utf-8", newline="") as written:
-        written.write(head + addition + tail)
-    return True
-
-
-def add_shell_commands_line(brief: str) -> bool:
-    """Add SHELL_COMMANDS_LINE to a brief that lacks it, before its Report heading or at its end. True when it did."""
-    path = Path(brief)
-    with path.open(encoding="utf-8", newline="") as opened:
-        text = opened.read()
-    if SHELL_COMMANDS_LINE in text:
-        return False
-    outside_code, closing_line = watch_agents.read_fences(text)
-    report = next((number for number, (_, title) in watch_agents.headings_in(outside_code).items() if title == "report"),
-                  None)
-    line_break = "\r\n" if "\r\n" in text else "\n"
-    if report is None:
-        head, tail = text, ""
-        if head and not head.endswith(("\n", "\r")):
-            head += line_break
-        if closing_line:
-            head += closing_line + line_break
-    else:
-        lines = text.splitlines(keepends=True)
-        head, tail = "".join(lines[:report]), line_break + "".join(lines[report:])
-    head = head.rstrip("\r\n") + line_break * 2 if head.strip() else ""
-    with path.open("w", encoding="utf-8", newline="") as written:
-        written.write(head + SHELL_COMMANDS_LINE + line_break + tail)
-    return True
+def main_checkout(cwd: str) -> bool:
+    """cwd is in a repo's main working tree, not in a linked worktree."""
+    git_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-dir")
+    common_dir = fleet.git(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    in_work_tree = fleet.git(cwd, "rev-parse", "--is-inside-work-tree") == "true"
+    return in_work_tree and bool(git_dir) and git_dir == common_dir
 
 
 def keep_scratch_out_of_git(cwd: str) -> bool:
@@ -197,16 +115,30 @@ def main() -> int:
     parser.add_argument("--task", required=True, help='a few words for the tab, as in "retry button"')
     parser.add_argument("--cwd", required=True, help="the delegate's worktree, or the domain's folder when it has no repo")
     parser.add_argument("--brief", help="path to the brief the delegate reads first")
-    parser.add_argument("--model", choices=["sonnet", "opus", "fable"],
-                        help="for a new delegate, or a resumed one that finished no turn yet")
+    parser.add_argument("--agent", choices=[fleet.CLAUDE, fleet.CODEX], default=fleet.CLAUDE,
+                        help="the coding agent to start: Claude Code (the default) or Codex")
+    parser.add_argument("--model", help=f"Claude Code: {', '.join(CLAUDE_CODE_MODELS)}, for a new delegate or a resumed "
+                                        "one that finished no turn yet. Codex: any model Codex takes; without it, "
+                                        "Codex's default")
     parser.add_argument("--effort", choices=CLAUDE_CODE_EFFORTS,
-                        help="effort level; pass again with --resume when set at start")
+                        help="Claude Code's effort level; pass again with --resume when set at start")
     parser.add_argument("--resume", metavar="SESSION", help="start this existing session again instead of a new one")
+    parser.add_argument("--in-main-checkout", action="store_true",
+                        help="allow a --cwd inside a repo's main checkout, for a domain that works there on purpose")
     args = parser.parse_args()
+    starts_codex = args.agent == fleet.CODEX
     if args.resume and args.brief:
         parser.error("--resume takes an existing session, not --brief")
-    if not args.resume and not (args.brief and args.model):
-        parser.error("for a new delegate pass --brief with --model; for an existing one pass --resume <session id>")
+    if starts_codex and args.resume:
+        parser.error("--resume starts a Claude Code session again; a Codex delegate is resumed with `codex resume` "
+                     "in its folder")
+    if starts_codex and args.effort:
+        parser.error("--effort is for Claude Code; Codex takes its effort from its own settings")
+    if not starts_codex and args.model and args.model not in CLAUDE_CODE_MODELS:
+        parser.error(f"--model for Claude Code is one of {', '.join(CLAUDE_CODE_MODELS)}")
+    if not args.resume and not (args.brief and (args.model or starts_codex)):
+        parser.error("for a new delegate pass --brief with --model, or --brief with --agent codex; "
+                     "for an existing one pass --resume <session id>")
 
     try:
         herd = fleet.Fleet()
@@ -218,6 +150,11 @@ def main() -> int:
             raise CheckError(f"no folder at {cwd}")
         if brief and not os.path.isfile(brief):
             raise CheckError(f"no brief at {brief}")
+        if not args.resume and not args.in_main_checkout and main_checkout(cwd):
+            raise CheckError(
+                f"{cwd} is inside a repo's main checkout. A delegate works in a linked worktree of its own: create "
+                f"one with `git -C {cwd} worktree add <parent>/worktrees/<repo>/<name> -b <branch> <base>` and pass "
+                "it as --cwd. A domain that works in this shared checkout on purpose passes --in-main-checkout")
         if keep_scratch_out_of_git(cwd):
             print(f"Git did not ignore .scratch/ in {cwd}, so it was added to the repo's info/exclude")
         if fleet.find_agent(herd.agents, args.name):
@@ -239,7 +176,7 @@ def main() -> int:
 
         if brief and add_report_section(brief, coordinator["address"]):
             print(f"The brief lacked report headings, so they were added from brief.md's Report section to {brief}")
-        if brief and add_shell_commands_line(brief):
+        if brief and not starts_codex and add_shell_commands_line(brief):
             print(f"Added the line about shell commands and Claude Code's permission check to {brief}")
 
         tab_label = f"{domain} [{args.task}]"
@@ -248,7 +185,7 @@ def main() -> int:
             f"Read {brief} and do what it says."
             + (f" Also follow the user's instructions in {instr_path}." if instr_path else "")
         )
-        session = args.resume or str(uuid.uuid4())
+        session = args.resume or (f"fleet-{uuid.uuid4()}" if starts_codex else str(uuid.uuid4()))
         ended_record = fleet.ended_record_path(session)
         existing_assignment = assignments.find_assignment(session=session) if args.resume else None
         if args.resume and ended_record.is_file():
@@ -263,8 +200,14 @@ def main() -> int:
         how_it_starts = (["--resume", session, *model_flags, *effort_flags] if args.resume
                          else [*model_flags, *effort_flags, "--session-id", session, first_message])
         delegate_flags = [str(arg) for arg in effective["delegate_claude_args"]]
-        program = [fleet.CLAUDE, *delegate_flags, "--name", tab_label, *how_it_starts]
-        labels = {"fleet.domain": domain, "fleet.task": args.task, "fleet.parent": coordinator["address"]}
+        if starts_codex:
+            program = [fleet.CODEX, "--no-daemon", *(["-m", chosen_model] if chosen_model else []), first_message]
+        else:
+            program = [fleet.CLAUDE, *delegate_flags, "--name", tab_label, *how_it_starts]
+        labels = {"fleet.domain": domain, "fleet.task": args.task, "fleet.parent": coordinator["address"],
+                  "fleet.agent": args.agent}
+        if starts_codex:
+            labels["fleet.session"] = session
         brief_label = brief or saved.get("brief")
         if brief_label:
             labels["fleet.brief"] = brief_label
@@ -275,6 +218,7 @@ def main() -> int:
         started, handle = fleet.start_delegate(
             args.name, cwd, tab_label, labels,
             config.with_delegate_env(program, env=effective["delegate_env"]), coordinator,
+            waiting_screen=codex_waiting_screen if starts_codex else None,
         )
         address = started["address"]
         if not (started["running"] or live_without_status.process_alive(address)):
@@ -288,7 +232,7 @@ def main() -> int:
                 "session": session,
                 "cwd": cwd,
                 "runtime": "herdr",
-                "program": fleet.CLAUDE,
+                "program": args.agent,
                 "task": args.task,
                 "brief": brief_label,
                 "model": chosen_model,
@@ -314,6 +258,10 @@ def main() -> int:
     print(f"started {args.name} as terminal {address}, tab \"{tab_label}\". Handle:")
     print(f"  - {args.name} | {address} | \"{tab_label}\" | {cwd} | {branch or commit or 'no repo'} | {session} | "
           + (resume_tail if args.resume else f"{model_and_effort}; started {started_at}; brief {brief}"))
+    if started["waiting_on"]:
+        print(f"{args.name} waits on Codex's \"{started['waiting_on']}\" screen in tab \"{tab_label}\" (terminal "
+              f"{address}). Nothing was typed: the user answers it there, and Codex then reads the brief.")
+        return WAITS_ON_THE_USER
     if not started["running"]:
         print(live_without_status.note(address))
     if args.resume:

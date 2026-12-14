@@ -9,7 +9,7 @@ A workflow's state is its newest completed run that ended red or green. Red
 is a conclusion of failure, timed_out or startup_failure, and green is
 success. A run that was cancelled or skipped, or ended any other way,
 changes nothing. Only runs from events that run CI on the default branch
-count: push, schedule, workflow_dispatch and merge_group. Others, such as
+count: push, schedule and workflow_dispatch. Others, such as
 a pull request from a fork's branch of the same name, or GitHub's own
 "dynamic" runs for Dependabot and Copilot, can carry the default branch's
 name without testing it.
@@ -30,7 +30,7 @@ from watch_prs import run_json
 
 RED = {"failure", "timed_out", "startup_failure"}
 GREEN = {"success"}
-CI_EVENTS = {"push", "schedule", "workflow_dispatch", "merge_group"}
+CI_EVENTS = {"push", "schedule", "workflow_dispatch"}
 RUNS_PER_POLL = 100
 JOBS_PER_RUN = 100
 default_branches = {}

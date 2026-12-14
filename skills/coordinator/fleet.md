@@ -13,8 +13,9 @@ and `fleet.domain=<domain>`.
 They find its delegates by the `fleet.domain` label that `delegate_start.py`
 sets, or by a session id in the notes' Open or Later section.
 `delegate_start.py` also sets `fleet.task`, `fleet.model` and
-`fleet.effort` when it has them, and `fleet.brief`, the brief's absolute
-path. The watcher and `delegate_end.py` read the `REPORT.md` beside that
+`fleet.effort` when it has them, `fleet.brief`, the brief's absolute
+path, and `fleet.agent`, `claude` or `codex`. A Codex delegate also gets
+`fleet.session`, the session id the script made for it. The watcher and `delegate_end.py` read the `REPORT.md` beside that
 brief first.
 
 `<scripts>` below is this skill's `scripts/` folder.

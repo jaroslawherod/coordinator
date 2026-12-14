@@ -79,11 +79,20 @@ from fleet import CheckError  # noqa: E402
 CLAUDE_CODE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_CODE_MODELS = ("sonnet", "opus", "fable")
 WAITS_ON_THE_USER = 3
-CODEX_WAITING_SCREENS = ("Trust this folder?", "Hooks need review", "Update available!")
+# Text that only Codex's blocking startup screens show, mapped to each screen's title. The titles themselves also
+# appear in lines a running Codex shows, such as its update banner and its "hooks need review" warning.
+CODEX_WAITING_SCREENS = {
+    "Continue only if you trust these files": "Trust this folder?",
+    "Trust all and continue": "Hooks need review",
+    "Skip until next version": "Update available!",
+    "Update now (runs": "Update available!",
+}
+
+
 def codex_waiting_screen(screen: str) -> str:
     """The title of the Codex screen that waits for the user before it starts, or ""."""
     lowered = " ".join(screen.lower().split())
-    return next((title for title in CODEX_WAITING_SCREENS if title.lower() in lowered), "")
+    return next((title for text, title in CODEX_WAITING_SCREENS.items() if text.lower() in lowered), "")
 
 
 def main_checkout(cwd: str) -> bool:
@@ -185,7 +194,7 @@ def main() -> int:
             f"Read {brief} and do what it says."
             + (f" Also follow the user's instructions in {instr_path}." if instr_path else "")
         )
-        session = args.resume or (f"fleet-{uuid.uuid4()}" if starts_codex else str(uuid.uuid4()))
+        session = args.resume or str(uuid.uuid4())
         ended_record = fleet.ended_record_path(session)
         existing_assignment = assignments.find_assignment(session=session) if args.resume else None
         if args.resume and ended_record.is_file():
@@ -263,7 +272,7 @@ def main() -> int:
               f"{address}). Nothing was typed: the user answers it there, and Codex then reads the brief.")
         return WAITS_ON_THE_USER
     if not started["running"]:
-        print(live_without_status.note(address))
+        print(live_without_status.note(address, args.agent))
     if args.resume:
         print(f"Nothing was sent. Send it the work with:\n"
               f"  {fleet.SCRIPTS}/delegate_cap.py --to {args.name} --send \"<what arrived>\"")

@@ -5,23 +5,31 @@ import json
 import subprocess
 import time
 import unittest
+import uuid
 
 from tests.helpers import COORD_SCRIPTS, Sandbox, add_script_paths, make_terminal
 
 add_script_paths()
 import brief_additions  # noqa: E402
 import delegate_start  # noqa: E402
+import fleet  # noqa: E402
 
 CODEX_TRUST_SCREEN = (
     "\n  Folder access\n  /home/user/work/repo/.scratch/probe\n\n"
     "  Note: You're in a subdirectory of a Git project. Trusting will apply to the repository root:\n"
     "  /home/user/work/repo\n\n"
-    "  Trust this folder? Codex can read, edit, and run files here, subject to your permission settings.\n\n"
+    "  Trust this folder? Codex can read, edit, and run files here, subject to your permission settings. Folder "
+    "settings can run code automatically, even without a model request. Continue only if you\n"
+    "  trust these files. Your trust decision will be saved.\n\n"
     "› 1. Trust and continue\n  2. Back to Agent Command Center\n\n  enter continue · esc back · ⌃c quit\n"
 )
 CODEX_HOOKS_SCREEN = (
     "\n  Hooks need review\n  6 hooks are new or changed.\n  Hooks can run outside the sandbox after you trust them.\n\n"
     "› 1. Review hooks\n  2. Trust all and continue\n  3. Continue without trusting (hooks won't run)\n"
+)
+CODEX_UPDATE_SCREEN = (
+    "\n  ✨ Update available! 0.177.3 -> 0.178.0\n\n"
+    "› 1. Update now (runs `npm install -g @openai/codex`)\n  2. Skip\n  3. Skip until next version\n"
 )
 CODEX_WORKING_SCREEN = "› Read /home/user/work/repo/.scratch/BRIEF.md and do what it says.\n\n• Working (3s • esc to interrupt)\n"
 LISTED_COORDINATOR = {"address": "t1", "agent": "claude-code", "status": {"state": "done"}}
@@ -154,7 +162,7 @@ esac
         self.assertNotIn("--autocompact", run_line)
         self.assertNotIn("claude", run_line)
         for label in ("fleet.domain=demo", "fleet.task=t", "fleet.agent=codex", "fleet.model=gpt-test",
-                      f"fleet.brief={self.brief.resolve()}", "fleet.session=fleet-"):
+                      f"fleet.brief={self.brief.resolve()}"):
             self.assertIn(f"--label {label}", run_line)
         written = self.brief.read_text()
         self.assertIn("`## Findings`", written)
@@ -162,7 +170,7 @@ esac
         records = [json.loads(path.read_text()) for path in (self.sb.state_dir / "delegates").glob("*.json")]
         self.assertEqual(len(records), 1)
         self.assertEqual(records[0]["program"], "codex")
-        self.assertTrue(records[0]["session"].startswith("fleet-"))
+        self.assertEqual(str(uuid.UUID(records[0]["session"])), records[0]["session"])
         self.assertIn(f"--label fleet.session={records[0]['session']}", run_line)
         self.assertIn(records[0]["session"], started.stdout)
 
@@ -205,14 +213,26 @@ esac
     def test_the_codex_waiting_screens_are_named_and_a_working_screen_is_not(self):
         self.assertEqual(delegate_start.codex_waiting_screen(CODEX_TRUST_SCREEN), "Trust this folder?")
         self.assertEqual(delegate_start.codex_waiting_screen(CODEX_HOOKS_SCREEN), "Hooks need review")
-        self.assertEqual(delegate_start.codex_waiting_screen("  ✨ Update available! 0.177.3 -> 0.178.0\n"),
-                         "Update available!")
+        self.assertEqual(delegate_start.codex_waiting_screen(CODEX_UPDATE_SCREEN), "Update available!")
         self.assertEqual(delegate_start.codex_waiting_screen(CODEX_WORKING_SCREEN), "")
+
+    def test_a_running_codex_showing_its_update_banner_or_hooks_warning_is_not_waiting(self):
+        running = (CODEX_WORKING_SCREEN + "✨ Update available! 0.177.3 -> 0.178.0\n"
+                   "⚠ 6 hooks need review before they can run.\n")
+        self.assertEqual(delegate_start.codex_waiting_screen(running), "")
+
+    def test_the_agent_in_the_foreground_decides_the_program_over_the_label(self):
+        labelled_codex = make_terminal("t2", "d1", "demo", "working")
+        labelled_codex["labels"]["fleet.agent"] = "codex"
+        labelled_codex["foreground"] = {"pid": 1001, "argv": ["-zsh"]}
+        self.assertEqual(fleet.program_of(labelled_codex), "codex")
+        labelled_codex["foreground"] = {"pid": 1002, "argv": ["claude", "--resume", "s1"]}
+        self.assertEqual(fleet.program_of(labelled_codex), "claude")
 
     def test_a_codex_delegate_counts_as_working_and_ends_once_quiet_by_its_status(self):
         coord = make_terminal("t1", None, "demo", "done", role="coordinator")
         codex = make_terminal("t2", "d1", "demo", "working")
-        codex["labels"].update({"fleet.agent": "codex", "fleet.session": "fleet-abc", "fleet.brief": "/none/BRIEF.md"})
+        codex["labels"].update({"fleet.agent": "codex", "fleet.session": "6f0e7a52-codex", "fleet.brief": "/none/BRIEF.md"})
         codex["foreground"] = {"pid": 1001, "argv": ["/opt/codex/bin/codex", "--no-daemon"]}
         codex["status"] = {"state": "working"}
         tf = self.sb.root / "terms.json"
@@ -240,9 +260,14 @@ esac
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertIn("`codex resume` in", ended.stdout)
         self.assertNotIn("--resume d1", ended.stdout)
-        record = json.loads((self.sb.state_dir / "ended" / "fleet-abc.json").read_text())
+        record = json.loads((self.sb.state_dir / "ended" / "6f0e7a52-codex.json").read_text())
         self.assertEqual(record["program"], "codex")
         self.assertIsNotNone(record["quiet_since"])
+        self.assertTrue(record["session_made_by_fleet"])
+        refused = self.sb.run_script(COORD_SCRIPTS / "delegate_end.py", "--resume", "d1",
+                                     env_extra={"HC_TERMINAL_ID": "t1", "HOME": str(self.sb.root)})
+        self.assertEqual(refused.returncode, 1, refused.stdout + refused.stderr)
+        self.assertIn("`codex resume` and pick its session from the list", refused.stdout + refused.stderr)
 
     def test_the_shell_commands_line_goes_before_the_report_heading_once(self):
         line = brief_additions.SHELL_COMMANDS_LINE

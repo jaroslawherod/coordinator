@@ -212,7 +212,7 @@ esac
         self.assertEqual(ended.returncode, 0, ended.stdout + ended.stderr)
         self.assertIn("leftover tasks stopped with it", ended.stdout)
 
-    def test_delegate_end_refuses_to_resume_a_codex_delegate_before_its_cap_check(self):
+    def test_delegate_end_gives_an_old_codex_record_its_exact_resume_command_before_its_cap_check(self):
         ended_dir = self.sb.state_dir / "ended"
         ended_dir.mkdir(parents=True)
         work = self.sb.root / "wt"
@@ -239,7 +239,7 @@ esac
             env_extra={"HC_TERMINAL_ID": "t1"},
         )
         self.assertEqual(res.returncode, 1, res.stdout + res.stderr)
-        self.assertIn(f"`codex resume` in {work}", res.stdout + res.stderr)
+        self.assertIn(f"`codex resume codex-sess-1` in {work}", res.stdout + res.stderr)
         self.assertFalse((self.sb.state_dir / "cap-checks.jsonl").exists())
 
     def test_delegate_end_preserves_effort_and_zero_turn_model_on_resume(self):

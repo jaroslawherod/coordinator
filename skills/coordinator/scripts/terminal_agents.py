@@ -15,6 +15,7 @@ AGENT_PROGRAM = "claude-code"
 CLAUDE = "claude"
 CODEX = "codex"
 AGENT_COMMANDS = (CLAUDE, CODEX)
+AGENT_NAMES = {CLAUDE: "Claude Code", CODEX: "Codex"}
 
 
 def as_agent(terminal: dict) -> dict:
@@ -77,9 +78,12 @@ def foreground_command(terminal: dict) -> str:
 
 
 def program_of(terminal: dict) -> str:
-    """CODEX for a terminal labelled fleet.agent=codex or running Codex in the foreground, else CLAUDE."""
-    is_codex = (terminal.get("labels") or {}).get("fleet.agent") == CODEX or foreground_command(terminal) == CODEX
-    return CODEX if is_codex else CLAUDE
+    """The agent in the terminal's foreground. When none runs there, CODEX for a terminal labelled
+    fleet.agent=codex, else CLAUDE."""
+    command = foreground_command(terminal)
+    if command in AGENT_COMMANDS:
+        return command
+    return CODEX if (terminal.get("labels") or {}).get("fleet.agent") == CODEX else CLAUDE
 
 
 def agent_started_from_its_shell(terminal: dict) -> bool:

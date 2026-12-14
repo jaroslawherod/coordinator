@@ -113,9 +113,9 @@ class TestDelegateCap(unittest.TestCase):
 case "$1" in
   ls)
     if [ -f "{self.sb.root}/spawned" ]; then
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}},{{"address":"t2","agent":"claude-code","status":{{"state":"working"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}},{{"address":"t2","agent":"claude-code","status":"idle"}}]}}'
     else
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}}]}}'
     fi
     ;;
   get)
@@ -194,7 +194,7 @@ esac
         def run_end(terminal: dict):
             self.sb.write_stub("hc", f"""
 case "$1 $2" in
-  "ls "*) echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}},{{"address":"t2","agent":"claude-code","status":{{"state":"working"}}}}]}}' ;;
+  "ls "*) echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}},{{"address":"t2","agent":"claude-code","status":"idle"}}]}}' ;;
   "get t1") echo '{json.dumps(coord)}' ;;
   "get t2") echo '{json.dumps(terminal)}' ;;
   "read --lines") echo shown ;;
@@ -229,7 +229,7 @@ esac
         coord = make_terminal("t1", None, "demo", "done", role="coordinator")
         hc_script = f"""
 case "$1" in
-  ls) echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}}]}}' ;;
+  ls) echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}}]}}' ;;
   get) echo '{json.dumps(coord)}' ;;
 esac
 """
@@ -258,11 +258,11 @@ esac
 case "$1" in
   ls)
     if [ -f "{self.sb.root}/ended" ] && [ ! -f "{self.sb.root}/resumed" ]; then
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}}]}}'
     elif [ -f "{self.sb.root}/resumed" ]; then
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}},{{"address":"t3","agent":"claude-code","status":{{"state":"working"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}},{{"address":"t3","agent":"claude-code","status":"working"}}]}}'
     else
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}},{{"address":"t2","agent":"claude-code","status":{{"state":"done"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}},{{"address":"t2","agent":"claude-code","status":"done"}}]}}'
     fi
     ;;
   get)
@@ -344,9 +344,9 @@ esac
 case "$1" in
   ls)
     if [ -f "{self.sb.root}/up" ]; then
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}},{{"address":"t2","agent":"claude-code","status":{{"state":"working"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}},{{"address":"t2","agent":"claude-code","status":"idle"}}]}}'
     else
-      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":{{"state":"done"}}}}]}}'
+      echo '{{"terminals":[{{"address":"t1","agent":"claude-code","status":"done"}}]}}'
     fi
     ;;
   get)
@@ -356,6 +356,9 @@ case "$1" in
     echo "$@" >> "{run_log}"
     touch "{self.sb.root}/up"
     echo '{{"address":"t2"}}'
+    ;;
+  read)
+    echo " Accessing workspace: Quick safety check: Is this a project you created or one you trust?"
     ;;
 esac
 """

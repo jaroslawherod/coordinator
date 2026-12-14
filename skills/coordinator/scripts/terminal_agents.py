@@ -34,8 +34,7 @@ def as_agent(terminal: dict) -> dict:
         turn=terminal.get("turn"),
         cwd=foreground.get("cwd") or terminal.get("cwd") or "",
         parent=terminal.get("parent"),
-        session=(labels.get("fleet.session") or session_of_process(foreground.get("pid"))
-                 or labels.get("inbox.session") or session_in_arguments(foreground.get("argv") or [])),
+        session=session_of_terminal(terminal),
         program=program_of(terminal),
         agent_in_foreground=agent_started_from_its_shell(terminal),
         role=labels.get("fleet.role"),
@@ -54,6 +53,17 @@ def as_agent(terminal: dict) -> dict:
         inbox_findings=label_count(labels, "inbox.findings"),
         inbox_status=labels.get("inbox.status") or "",
     )
+
+
+def session_of_terminal(terminal: dict) -> str:
+    """The session the terminal's agent runs. A Claude Code process's own session comes first, so a fleet.session
+    label left from a Codex delegate cannot name it. A Codex delegate's session is its fleet.session label."""
+    labels = terminal.get("labels") or {}
+    foreground = terminal.get("foreground") or {}
+    runs_claude_code = program_of(terminal) == CLAUDE
+    own_session = session_of_process(foreground.get("pid")) if runs_claude_code else ""
+    return (own_session or labels.get("fleet.session") or labels.get("inbox.session")
+            or session_in_arguments(foreground.get("argv") or []))
 
 
 def runs_an_agent(listed_terminal: dict) -> bool:

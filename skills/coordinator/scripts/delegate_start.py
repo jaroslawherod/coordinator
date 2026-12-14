@@ -30,9 +30,16 @@ A Codex delegate runs `codex --no-daemon`, with `-m <model>` when --model is
 given and Codex's own default model otherwise. It takes no --effort, does not
 get the config's delegate_claude_args, and cannot be resumed with --resume.
 Codex cannot be given a session id, so its terminal carries a fleet-made one
-as fleet.session, and fleet.agent=codex. When Codex stops on a screen that
-waits for the user, such as "Hooks need review", nothing is typed: the script
-prints the tab and the screen and exits 3. The user answers it in that tab.
+as fleet.session, and fleet.agent=codex.
+
+When a new delegate's agent stops on a screen that waits for the user before
+it starts, nothing is typed: the script prints the tab and the screen and exits 3. The
+user answers it in that tab. For Claude Code that is its folder trust screen,
+"Quick safety check". For Codex it is "Trust this folder?", "Hooks need review"
+or "Update available!". Screen lines that are part of the brief or the
+instructions file are ignored, since the agent may print them once it runs.
+A --resume start reads no screen: the session redraws its earlier transcript,
+which can quote these screens, and its folder was trusted when it first started.
 
 With --resume it starts that existing session again and sends nothing: use it
 for a delegate whose terminal is gone, with the session id from its backlog
@@ -54,7 +61,7 @@ It prints the delegate's handle. Write that line in the task's item in
 your notes' Open section.
 
 Exit status: 0 started, 1 refused by the cap check, 2 the start could not run,
-3 started, but Codex waits on a screen the user must answer.
+3 started, but the agent waits on a screen the user must answer.
 """
 
 from __future__ import annotations
@@ -75,6 +82,7 @@ import fleet  # noqa: E402
 import live_without_status  # noqa: E402
 from brief_additions import add_report_section, add_shell_commands_line  # noqa: E402
 from fleet import CheckError  # noqa: E402
+from restart_screen import TRUST_SCREEN_MARKERS  # noqa: E402
 
 CLAUDE_CODE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_CODE_MODELS = ("sonnet", "opus", "fable")
@@ -89,10 +97,44 @@ CODEX_WAITING_SCREENS = {
 }
 
 
-def codex_waiting_screen(screen: str) -> str:
-    """The title of the Codex screen that waits for the user before it starts, or ""."""
-    lowered = " ".join(screen.lower().split())
-    return next((title for text, title in CODEX_WAITING_SCREENS.items() if text.lower() in lowered), "")
+CLAUDE_CODE_TRUST_SCREEN = "Quick safety check"
+CLAUDE_CODE_WAITING_SCREENS = {marker: CLAUDE_CODE_TRUST_SCREEN for marker in TRUST_SCREEN_MARKERS}
+WAITING_SCREENS = {fleet.CLAUDE: CLAUDE_CODE_WAITING_SCREENS, fleet.CODEX: CODEX_WAITING_SCREENS}
+LINE_DECORATION = " \t\xa0│┃└├╰─•·›❯⎿>"
+TRUNCATION_MARKS = " \t\xa0…"
+
+
+def collapsed(text: str) -> str:
+    return " ".join(text.lower().split())
+
+
+def screen_without_quoted_text(screen: str, quoted: list[str]) -> str:
+    """The screen's lines that are not part of a quoted text, such as the brief the agent read and printed.
+
+    A line counts as part of a quoted text when, without its leading decoration and trailing truncation mark, it
+    appears in that text, ignoring case and whitespace. A blocking screen's option line, such as "2. Trust all and
+    continue", stays unless a quoted text holds it whole, number included.
+    """
+    sources = [collapsed(text) for text in quoted if text]
+    kept = []
+    for line in screen.splitlines():
+        content = collapsed(line.lstrip(LINE_DECORATION).rstrip(TRUNCATION_MARKS))
+        if content and not any(content in source for source in sources):
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def waiting_screen(agent: str, screen: str, quoted: list[str] | None = None) -> str:
+    """The title of the screen that stops Claude Code or Codex before it starts and waits for the user, or ""."""
+    shown = collapsed(screen_without_quoted_text(screen, quoted or []))
+    return next((title for text, title in WAITING_SCREENS[agent].items() if text.lower() in shown), "")
+
+
+def text_of(path: str | None) -> str:
+    try:
+        return Path(path).read_text() if path else ""
+    except OSError:
+        return ""
 
 
 def main_checkout(cwd: str) -> bool:
@@ -224,10 +266,11 @@ def main() -> int:
             labels["fleet.model"] = chosen_model
         if chosen_effort:
             labels["fleet.effort"] = chosen_effort
+        quoted = [text_of(brief), text_of(instr_path)]
         started, handle = fleet.start_delegate(
             args.name, cwd, tab_label, labels,
             config.with_delegate_env(program, env=effective["delegate_env"]), coordinator,
-            waiting_screen=codex_waiting_screen if starts_codex else None,
+            waiting_screen=None if args.resume else lambda screen: waiting_screen(args.agent, screen, quoted),
         )
         address = started["address"]
         if not (started["running"] or live_without_status.process_alive(address)):
@@ -268,8 +311,10 @@ def main() -> int:
     print(f"  - {args.name} | {address} | \"{tab_label}\" | {cwd} | {branch or commit or 'no repo'} | {session} | "
           + (resume_tail if args.resume else f"{model_and_effort}; started {started_at}; brief {brief}"))
     if started["waiting_on"]:
-        print(f"{args.name} waits on Codex's \"{started['waiting_on']}\" screen in tab \"{tab_label}\" (terminal "
-              f"{address}). Nothing was typed: the user answers it there, and Codex then reads the brief.")
+        agent_name = fleet.AGENT_NAMES[args.agent]
+        print(f"{args.name} waits on {agent_name}'s \"{started['waiting_on']}\" screen in tab \"{tab_label}\" "
+              f"(terminal {address}). Nothing was typed: the user answers it there, and {agent_name} then reads the "
+              "brief.")
         return WAITS_ON_THE_USER
     if not started["running"]:
         print(live_without_status.note(address, args.agent))

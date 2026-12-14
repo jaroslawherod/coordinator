@@ -29,7 +29,9 @@ DISQUALIFYING_IN_CLAUSE = re.compile(
 DISQUALIFYING_ADJACENT = re.compile(r"\b(?:no|with|line|phrase|string)\s*$", re.IGNORECASE)
 
 
-TRUST_SCREEN_MARKERS = ("is this a project you created or one you trust", "yes, i trust this folder")
+# Only Claude Code's startup trust screen shows these. "Yes, I trust this folder" also appears in a message a running
+# session can print, and "a directory you created or one you trust" in a dialog it shows when it changes folder.
+TRUST_SCREEN_MARKERS = ("is this a project you created or one you trust", "accessing workspace:")
 
 
 def shows_trust_screen(screen: str) -> bool:

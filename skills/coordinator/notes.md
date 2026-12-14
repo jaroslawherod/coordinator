@@ -211,7 +211,10 @@ The loop:
 `<scripts>/fleet_status.py --resume <domain>` is how a coordinator loads its notes at
 a start, after compaction and after a restart. A notes file within its
 limit, 20 KB, keeps that output under 30,000 characters, the size at which
-a tool result can lose its middle. Each part of the output says what it is.
+a tool result can lose its middle. A long status table, or Later items that
+hold an `Ask:`, can still push it over. Its first line is then a `WARNING`
+that names the notes file: read that file in parts. Each part of the output
+says what it is.
 
 A notes file in one piece still holds Later and Done. For it, `--resume`
 prints Boundary, Standing yes and Open. Over its limit, it prints only each

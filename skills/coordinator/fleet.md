@@ -65,10 +65,12 @@ the tab and do not send again.
   that one's exit then wakes you with `stopped`.
 
   A watcher armed with a list before `--domain` existed stops with
-  `old state`, which says how to switch. A delegate listed beside
-  `--domain` that is outside the domain, or a listed PR the notes do not
-  name, leaves the watch with no line, so write each listed PR in the
-  notes first.
+  `old state`, which says how to switch. A delegate or PR listed beside
+  `--domain` is watched in that run. From the next run, `--domain` alone
+  watches only what the domain finds: its delegates and the PRs its notes
+  name. A listed delegate outside the domain, or a listed PR the notes do
+  not name, then leaves the watch with no line, so write each listed PR in
+  the notes first.
 
   It polls herdr-core every 5 seconds and GitHub every 90, and exits once
   something needs you, printing one line per event. Its `--help` lists the

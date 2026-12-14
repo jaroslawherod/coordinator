@@ -52,7 +52,7 @@ batches of at most five, each with its options and a recommendation.
 |---|---|
 | [herdr-core](https://herdr.dev) (`hc`) | runs every agent in a terminal that outlives the app |
 | [Herdr app](https://herdr.dev) (`herdr-app`) | shows each delegate in its own tab |
-| [Claude Code](https://claude.com/claude-code) | runs the coordinator and its delegates |
+| [Claude Code](https://claude.com/claude-code) | runs the coordinator and, unless you ask for Codex, its delegates |
 | Python 3.9 or newer | runs the scripts, which use only the standard library |
 | git | worktrees and branches |
 | [gh](https://cli.github.com), signed in | pull request status, for domains with a GitHub repo |

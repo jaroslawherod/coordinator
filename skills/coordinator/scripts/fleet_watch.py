@@ -18,7 +18,7 @@ ALIVE_SECONDS = 600
 BLIND_SECONDS = 900
 OWNER_GONE_SECONDS = AGENT_POLL_SECONDS
 NAME_UNKNOWN_SECONDS = AGENT_POLL_SECONDS
-URGENT = re.compile(r"^(ask|gone|unknown|owner|slot free|pr \S+ (merged|closed|checks failure|merge conflict|review changes_requested|not found))"
+URGENT = re.compile(r"^(ask|gone|unknown|owner|slot free|main red|pr \S+ (merged|closed|checks failure|merge conflict|review changes_requested|not found))"
                     r"|^settled \S+ (blocked|error|idle|done)\b")
 STATE_SOURCE = "hc"
 RULE_SECONDS = 20
@@ -34,6 +34,7 @@ from update_check import update_line  # noqa: E402
 from waiting_label import declare_waiting  # noqa: E402
 from watch_cache import (StateSaver, failures_carried_over, github_blind_line,  # noqa: E402
                          load_json as load, pr_poll_delay, prune_state, save_json_atomic as save)
+from watch_default_branch import default_branch_lines  # noqa: E402
 from watch_agents import agent_events, agent_snapshot, ended_delegates, was_ended  # noqa: E402
 import watch_help  # noqa: E402
 from watch_issues import domain_watch_sources, open_since, opened_lines  # noqa: E402
@@ -197,6 +198,7 @@ def main():
     due_fired = saved.get("due_fired") if isinstance(saved.get("due_fired"), list) else []
     issues_seen = saved.get("issues") if isinstance(saved.get("issues"), dict) else {}
     later_reviewed = saved.get("later_reviewed") if isinstance(saved.get("later_reviewed"), dict) else {}
+    default_branch_seen = saved.get("default_branch_runs") if isinstance(saved.get("default_branch_runs"), dict) else {}
     last_agents = None
     owner_session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     started_at = time.time()
@@ -226,6 +228,7 @@ def main():
                           "last_wake_at": last_wake_at, "clock": clock.reading(),
                           "watched_agents": watched_names(), "watched_prs": watched_specs(),
                           "due_fired": due_fired, "issues": issues_seen, "later_reviewed": later_reviewed,
+                          "default_branch_runs": default_branch_seen,
                           "github_failing_since": github_failing_since, "slot_wake": bool(args.domain) and fleet_shown}, force=force)
 
     def end(line):
@@ -333,7 +336,10 @@ def main():
                                                                              partial(open_since, pulls=new_prs_enabled),
                                                                              backlog_text, inbox_text)
                             events += lines
-                            failed = {**opened_failed, **failed}
+                            lines, default_branch_seen, default_branch_failed = default_branch_lines(
+                                owned, default_branch_seen)
+                            events += lines
+                            failed = {**default_branch_failed, **opened_failed, **failed}
                     confirm_reviews(prs_seen, now_prs)
                     hold_unknown_conflict(prs_seen, now_prs)
                     events += pr_events(prs_seen, now_prs)

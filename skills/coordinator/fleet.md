@@ -132,7 +132,7 @@ the tab and do not send again.
   errored or gone delegate, an `unknown` one whose terminal has reported no
   status for 5 minutes, or 15 while it starts (no turn yet, its agent
   running), a merged or closed PR, failed checks, a merge conflict,
-  requested changes, and a `--pr` that GitHub cannot find. A
+  requested changes, a `--pr` that GitHub cannot find, and `main red`. A
   `checks success` line needs a finished check on the PR's own code:
   `pull_request_target` runs alone, which are all a PR has right after a
   push or while it conflicts with its base, leave its checks pending. Other events wait until 10
@@ -179,6 +179,20 @@ the tab and do not send again.
   its number to your notes' Open section and arm the watcher with
   `--pr <owner>/<repo>#<n>` too: the notes alone follow only the
   signed-in account's pull requests.
+
+  With `--domain`,
+  `main red <owner>/<repo> <sha> <workflow> · <failed jobs> · <run url>` is
+  urgent. It means a GitHub Actions workflow's newest finished run on the
+  default branch of a repo your domain owns ended in failure, timed out or
+  did not start. Each failing run prints once, and a new failing run of a
+  workflow that is still red prints again. A cancelled or skipped run
+  changes nothing. On this line, find the failing job's log
+  (`gh run view <run id> --log-failed`), then the commit or pull request
+  that caused it. Send the fix to that pull request's delegate when one is
+  live, or else start a fix delegate. Tell the user in your next reply.
+  `main green <owner>/<repo> <workflow> · <sha>` is one of the other events.
+  It means a workflow that printed `main red` passed again on the default
+  branch. Tell the user in your next reply.
 
   Handle every line, then arm it again with the same command. A line that
   starts `rule ·` is a standing rule with its command: follow it.

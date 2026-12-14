@@ -47,6 +47,11 @@ Urgent events:
                                  pull_request checks do not run
   pr <repo>#<n> review changes_requested
   pr <repo>#<n> not found        GitHub has no such PR: fix the --pr argument
+  main red <owner>/<repo> <sha> <workflow> · <failed jobs> · <run url>
+                                 with --domain: a workflow's newest finished
+                                 run on the default branch of a repo the
+                                 domain owns failed, timed out or did not
+                                 start. Each run prints once.
   slot free · <n> of <limit> delegates working globally · your turn until <time>: …
                                  with --domain: a global slot is free and this
                                  coordinator is next in slot_queue.py's line.
@@ -69,6 +74,10 @@ Other events:
   pr <repo>#<n> review <state>   review decision changed, and read again on the next
                                  poll; a value seen on one poll alone prints nothing
   pr <repo>#<n> comments <n>     new reviews or comments from other accounts
+  main green <owner>/<repo> <workflow> · <sha>
+                                 with --domain: a workflow that printed
+                                 main red passed again on the default branch.
+                                 A cancelled or skipped run changes neither.
   due <date> · <text>            with --domain: a list entry in the notes'
                                  Open or Later section carries due: <date>,
                                  and that date has come. An entry starts with -, *, +

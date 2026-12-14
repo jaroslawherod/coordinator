@@ -51,8 +51,10 @@ cap check in [fleet.md](fleet.md) and sets the labels it describes.
    Codex delegate takes no `--effort` and no `delegate_claude_args`. It runs
    `codex --no-daemon`, so its commands run in its own terminal.
    `delegate_end.py` ends it, and measures how long it has been
-   quiet from its last status change. It does not resume it: resume it with
-   `codex resume` in its folder.
+   quiet from its last status change. It resumes it with `--resume` when the
+   Codex session hook in SETUP.md recorded its session id, as the
+   `codex.session` label. Without the hook, resume it with `codex resume` in
+   its folder.
 4. Write the handle the script prints in the task's item in Open. It holds
    the name, terminal address, tab label, worktree, branch, session id and
    model.

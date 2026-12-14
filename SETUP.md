@@ -169,6 +169,41 @@ already there:
 }
 ```
 
+Then, if they use Codex delegates, ask whether they want the Codex session
+hook. Codex cannot be given a session id and prints none, so
+`delegate_end.py --resume` can resume an ended Codex delegate only when
+this hook recorded its id. The hook runs `codex_session_hook.py`, which in a
+delegate's terminal (it has `HC_TERMINAL_ID` and the label
+`fleet.agent=codex`) sets the label `codex.session` to Codex's session id,
+and does nothing in any other terminal. It changes `~/.codex/hooks.json`, so
+show them the entry and add it only on a yes, as its own entry in the
+`SessionStart` list beside the ones already there (replace `<scripts>` with
+the skill's `scripts` folder, for example `~/.claude/skills/coordinator/scripts`
+with `~` written out in full):
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 <scripts>/codex_session_hook.py",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Codex runs a hook only after the user trusts it, so the first Codex session
+after this shows "Hooks need review". Tell them to trust it there once. A
+Codex delegate started without the hook is ended with a message that says
+to run `codex resume` in its folder by hand.
+
 ## 4. The Inbox plugin
 
 Skip when `claude plugin list` shows `inbox`. Otherwise:

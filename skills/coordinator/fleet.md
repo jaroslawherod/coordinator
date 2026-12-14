@@ -15,7 +15,8 @@ sets, or by a session id in the notes' Open or Later section.
 `delegate_start.py` also sets `fleet.task`, `fleet.model` and
 `fleet.effort` when it has them, `fleet.brief`, the brief's absolute
 path, and `fleet.agent`, `claude` or `codex`. A Codex delegate also gets
-`fleet.session`, the session id the script made for it. The watcher and `delegate_end.py` read the `REPORT.md` beside that
+`fleet.session`, the session id the script made for it. The Codex session
+hook (SETUP.md) adds `codex.session`, Codex's own session id. The watcher and `delegate_end.py` read the `REPORT.md` beside that
 brief first.
 
 `<scripts>` below is this skill's `scripts/` folder.
@@ -240,7 +241,9 @@ delegates ended.
 and tab with the same name and label. The watcher prints that command beside
 an event for an ended delegate's PR. Then send the delegate what arrived
 with `delegate_cap.py --to <name> --send "<text>"`. Its terminal address
-is new: update the handle in its item.
+is new: update the handle in its item. A Codex delegate resumes this way
+only when its terminal had the `codex.session` label. Otherwise the command
+refuses and says to run `codex resume` in its folder.
 
 ## Status
 

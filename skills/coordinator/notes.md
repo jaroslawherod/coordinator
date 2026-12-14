@@ -209,40 +209,15 @@ The loop:
 ## What `--resume` prints
 
 `<scripts>/fleet_status.py --resume <domain>` is how a coordinator loads its notes at
-a start, after compaction and after a restart. For notes in two files it
-prints:
-
-1. A warning for a file under the older name that is a separate copy, or
-   for a second file the scripts read only in part.
-2. An `OVER` line for each part over its limit. When the notes file is
-   over, the line names its three largest Open items.
-3. The whole notes file, even when it is over its limit.
-4. The first line of each Later item, newest last, up to 3,000 characters.
-   Then how many older items it leaves out, and the lines they start on.
-5. Each Later item that holds an `Ask:`, which belongs in Open.
-6. How many local paths in the two files no longer exist.
-7. The fleet's status table, and whether your fleet watcher runs.
-
-A notes file within its limit, 20 KB, keeps that whole output under 30,000
-characters. That leaves 3,000 for the Later lines and about 7,000 for the
-status table and the other lines. A long status table, or Later items that
-hold an `Ask:`, can still push it over. A
-tool result over 30,000 characters can lose its middle, or arrive as a file
-path with a short preview. When the output passes 30,000 characters anyway,
-its first line is a `WARNING` that names the notes file: read that file in
-parts.
+a start, after compaction and after a restart. A notes file within its
+limit, 20 KB, keeps that output under 30,000 characters, the size at which
+a tool result can lose its middle. Each part of the output says what it is.
 
 A notes file in one piece still holds Later and Done. For it, `--resume`
 prints Boundary, Standing yes and Open. Over its limit, it prints only each
 section's size: read Boundary and Standing yes yourself, and search Open for
 each delegate and ask you handle. Split it into two files as the trim steps
 below say.
-
-A hook that runs after compaction can run `fleet_status.py --after-compaction`,
-which prints the watcher line, the asks waiting on the user and the live
-delegates from this machine alone, under 10,000 characters, and ends with
-the line to run `--resume`. Load the notes through `--resume` itself: a
-hook's output reaches the session whole only up to 10,000 characters.
 
 ## Size limits and the rule lines
 

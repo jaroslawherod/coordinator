@@ -77,10 +77,7 @@ leaves out.
 
 After compaction, run `scripts/fleet_status.py --resume <domain>` and read
 all it prints, then run the fleet-sweep skill and arm the fleet watcher
-again. A SessionStart hook with the matcher `compact`, when installed, prints
-the watcher, the asks waiting on the user and the live delegates
-(`fleet_status.py --after-compaction`); `--resume` still gives the notes.
-When asked to restart, take the steps in [restart.md](restart.md).
+again.
 
 ## Each item
 
@@ -233,10 +230,6 @@ push to a PR branch does not finish the task, since review fixes on that PR
 stay with the delegate. A new task gets a new delegate, so that each
 delegate finishes and the sweep can remove it.
 
-Answer a question about the whole domain, such as "sitrep", "where are we"
-or "what is still open", from `scripts/fleet_status.py`, run that turn, as
-fleet.md's Status section says.
-
 **At most `max_working_delegates` delegates working at once** (default 3,
 printed on `--resume`'s `Setup:` line). A delegate is working when
 `hc ls` shows it `working`. Start a delegate, or send one new work, only
@@ -245,9 +238,7 @@ in order. When a slot opens, relay the user's answers first. A delegate that
 keeps working on its brief keeps its slot, so let it work.
 `scripts/delegate_cap.py` enforces this before each start and each message
 to a delegate, along with `max_global_working_delegates`, the limit across
-all domains. When the global limit refuses a step, queue it in Open and wait
-for the watcher's `slot free` line, which comes on your turn. Never poll the
-check, loop on it or schedule a recheck. A working agent counts as yours when its terminal carries
+all domains. A working agent counts as yours when its terminal carries
 your `fleet.domain` label, or carries none and your notes name its session
 id. Keep each handle in Open until its task finishes. While at the limit
 waiting on the user, start the next only after they clear one.
@@ -331,9 +322,7 @@ meta-coordinator:
    document holds more>`, `Next: <what happens next>`, and `Needs the user:
    no` or `Needs the user: yes, <the ask>`. `scripts/reply_check.py report`
    checks them.
-4. **Global delegate cap**: Respect `max_global_working_delegates` (enforced
-   by `delegate_cap.py`). When refused on the global cap, queue the step in
-   Open and wait for `slot free`. Your meta-coordinator sets the order of
+4. **Global delegate cap**: Your meta-coordinator sets the order of
    waiting domains with `slot_queue.py --order`; let it know when a queued
    step is urgent.
 5. **Parent vs. peers**: Coordinate sibling domain coordinators directly as

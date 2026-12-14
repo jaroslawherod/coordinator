@@ -43,12 +43,6 @@ as a notes file with no `## Open` section, and run it again. When the
 delegate's terminal is blocked on a dialog, the dialog is the user's: name
 the tab and do not send again.
 
-## Start a delegate
-
-Follow [start.md](start.md). It covers the worktree, the brief,
-`delegate_start.py` for a Claude Code or Codex delegate, and its first
-minute.
-
 ## Watch
 
 - One watcher for the whole fleet. Run it as a background command, with
@@ -70,15 +64,9 @@ minute.
   again. A new watcher also stops any other on the same state file, but
   that one's exit then wakes you with `stopped`.
 
-  The first time you switch a watcher armed with a list to `--domain`, keep
-  the list on that one run, as in
-  `--domain <domain> --agent <name> --pr <repo path>#<number>`, so nothing
-  it watched loses an event. Without the list the watcher stops at once
-  with `old state`. If you no longer have the list, name the delegates and
-  PRs in your notes' Open section, and drop any that `no agent` reports.
-  From the next run on, `--domain` alone is enough. It then watches only
-  what the domain finds: its delegates and the PRs its notes name. A
-  listed delegate outside the domain, or a listed PR the notes do not
+  A watcher armed with a list before `--domain` existed stops with
+  `old state`, which says how to switch. A delegate listed beside
+  `--domain` that is outside the domain, or a listed PR the notes do not
   name, leaves the watch with no line, so write each listed PR in the
   notes first.
 
@@ -223,10 +211,6 @@ minute.
 - To stop a process another session started, such as a runaway build, ask
   that session's coordinator. When it cannot wait, list the group with
   `ps -g <pgid>`, then give the user `kill -TERM -<pgid>` to run.
-
-## Clean up
-
-The fleet-sweep skill finds what is finished and removes it.
 
 ## End a quiet delegate
 

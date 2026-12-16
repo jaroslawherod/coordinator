@@ -18,11 +18,11 @@ WATCHER_GAP_THAT_FORGETS_FAILURES_SECONDS = 600
 
 NETWORK_LOSS = re.compile(
     r"error connecting|no such host|dial tcp|tls handshake|i/o timeout|connection reset|"
-    r"connection refused|timed out|temporary failure|network is unreachable|\beof\b",
+    r"connection refused|temporary failure|network is unreachable|\beof\b",
     re.IGNORECASE,
 )
 
-GITHUB_OUTAGE = re.compile(r"http 50[234]|502 bad gateway|503 service|504 gateway|rate limit", re.IGNORECASE)
+GITHUB_OUTAGE = re.compile(r"http 5\d\d|bad gateway|service unavailable|gateway time-?out|rate limit|timed out", re.IGNORECASE)
 
 
 def load_json(path: str | Path):
@@ -136,6 +136,20 @@ def is_network_loss(reason: str) -> bool:
 def github_blind_limit(reason: str, default_seconds: int = 900) -> int:
     """How long a failure with a reachable GitHub lasts before the watch ends: longer for outages and rate limits."""
     return BLIND_GITHUB_OUTAGE_SECONDS if GITHUB_OUTAGE.search(reason or "") else default_seconds
+
+
+def merge_failures(*sources: dict) -> dict:
+    """Merge per-repo failure reasons, later sources first; a reason that is not a network loss beats one that is.
+
+    A network reason must not hide an auth or query failure, which would reset that repo's failure clock each poll.
+    """
+    merged: dict = {}
+    for source in sources:
+        for repo, reason in source.items():
+            held = merged.get(repo)
+            if held is None or not is_network_loss(reason) or is_network_loss(held):
+                merged[repo] = reason
+    return merged
 
 
 def github_blind_line(repo: str, reason: str | None, failing_since: dict, clock, default_seconds: int) -> str | None:

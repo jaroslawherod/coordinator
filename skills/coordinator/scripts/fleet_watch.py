@@ -31,7 +31,7 @@ from mac_clock import MacClock  # noqa: E402
 from slot_watch import SlotWatch  # noqa: E402
 from update_check import update_line  # noqa: E402
 from waiting_label import declare_waiting  # noqa: E402
-from watch_cache import (StateSaver, failures_carried_over, github_blind_line,  # noqa: E402
+from watch_cache import (StateSaver, failures_carried_over, github_blind_line, merge_failures,  # noqa: E402
                          load_json as load, pr_poll_delay, prune_state)
 from watch_default_branch import default_branch_lines  # noqa: E402
 from watch_agents import agent_events, agent_snapshot, ended_delegates, was_ended  # noqa: E402
@@ -321,7 +321,7 @@ def main():
                     for spec in specs:
                         adopt_earlier_pr(prs_seen, spec)
                     now_prs, failed = pr_snapshot(specs)
-                    failed = {**{slug: why for slug, why in searched.items() if why}, **failed}
+                    failed = merge_failures({slug: why for slug, why in searched.items() if why}, failed)
                     owned = []
                     if args.domain and known_agents is not None:
                         try:
@@ -338,7 +338,7 @@ def main():
                             lines, default_branch_seen, default_branch_failed = default_branch_lines(
                                 owned, default_branch_seen)
                             events += lines
-                            failed = {**default_branch_failed, **opened_failed, **failed}
+                            failed = merge_failures(default_branch_failed, opened_failed, failed)
                     confirm_reviews(prs_seen, now_prs)
                     hold_unknown_conflict(prs_seen, now_prs)
                     events += pr_events(prs_seen, now_prs)

@@ -179,10 +179,23 @@ class TestWatchCache(unittest.TestCase):
         self.assertEqual(failing, {})
 
     def test_the_failure_clock_starts_again_after_a_network_return(self):
-        failing = {"org/repo": 10_000.0 - 800}
+        failing = {"org/repo": 10_000.0 - 3600}
         watch_cache.github_blind_line("org/repo", "error connecting to api.github.com", failing, Clock(), 900)
         self.assertIsNone(watch_cache.github_blind_line("org/repo", "HTTP 401", failing, Clock(), 900))
         self.assertIn("org/repo", failing)
+
+    def test_a_network_reason_does_not_hide_another_failure_for_the_same_repo(self):
+        network, auth = "error connecting to api.github.com", "gh auth login required"
+        self.assertEqual(watch_cache.merge_failures({"a": auth}, {"a": network}), {"a": auth})
+        self.assertEqual(watch_cache.merge_failures({"a": network}, {"a": auth}), {"a": auth})
+        self.assertEqual(watch_cache.merge_failures({"a": "HTTP 401"}, {"a": auth, "b": network}),
+                         {"a": auth, "b": network})
+
+    def test_a_hung_gh_call_is_an_outage_not_a_network_loss(self):
+        for reason in ("gh timed out after 60 seconds", "Command ['gh', 'pr', 'list'] timed out after 60 seconds"):
+            self.assertFalse(watch_cache.is_network_loss(reason))
+            self.assertEqual(watch_cache.github_blind_limit(reason), 3600)
+        self.assertEqual(watch_cache.github_blind_limit("HTTP 500 Internal Server Error"), 3600)
 
     def test_network_error_classification_and_backoff(self):
         self.assertTrue(watch_cache.is_network_loss("error connecting to api.github.com"))

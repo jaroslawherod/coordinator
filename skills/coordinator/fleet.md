@@ -155,7 +155,7 @@ the tab and do not send again.
   GitHub: arm it again, and tell the user when `blind` repeats. `blind` for
   GitHub means GitHub was reachable but a query kept failing: for 15 minutes
   for an auth, bad query or missing repo error, and for 60 minutes for an
-  HTTP 5xx or rate limit error. The watcher waits out a
+  HTTP 5xx, rate limit or `gh` timeout error. The watcher waits out a
   network loss without printing anything, however long it lasts.
   `no agent <name>` means no live agent has that name: correct the name, or
   drop a delegate that is gone, then arm it again. `no notes <domain>`

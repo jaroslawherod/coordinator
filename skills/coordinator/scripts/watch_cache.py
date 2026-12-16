@@ -11,17 +11,18 @@ import fleet
 
 PR_CACHE_TTL_SECONDS = 60.0
 STATE_HEARTBEAT_SECONDS = 60.0
-BLIND_NET_SECONDS = 3600
+BLIND_GITHUB_OUTAGE_SECONDS = 3600
 PR_BACKOFF_CAP_SECONDS = 300
 UNWATCHED_PR_KEPT_SECONDS = 24 * 3600
 WATCHER_GAP_THAT_FORGETS_FAILURES_SECONDS = 600
 
-TRANSIENT_NETWORK = re.compile(
+NETWORK_LOSS = re.compile(
     r"error connecting|no such host|dial tcp|tls handshake|i/o timeout|connection reset|"
-    r"connection refused|timed out|temporary failure|network is unreachable|\beof\b|"
-    r"http 50[234]|502 bad gateway|503 service|504 gateway|rate limit",
+    r"connection refused|temporary failure|network is unreachable|\beof\b",
     re.IGNORECASE,
 )
+
+GITHUB_OUTAGE = re.compile(r"http 5\d\d|bad gateway|service unavailable|gateway time-?out|rate limit|timed out", re.IGNORECASE)
 
 
 def load_json(path: str | Path):
@@ -127,17 +128,36 @@ def prune_state(
             del prs_seen[key]
 
 
-def is_transient_network_error(reason: str) -> bool:
-    return bool(TRANSIENT_NETWORK.search(reason or ""))
+def is_network_loss(reason: str) -> bool:
+    """True when the failure text says this Mac could not reach GitHub at all."""
+    return bool(NETWORK_LOSS.search(reason or ""))
 
 
 def github_blind_limit(reason: str, default_seconds: int = 900) -> int:
-    return BLIND_NET_SECONDS if is_transient_network_error(reason) else default_seconds
+    """How long a failure with a reachable GitHub lasts before the watch ends: longer for outages and rate limits."""
+    return BLIND_GITHUB_OUTAGE_SECONDS if GITHUB_OUTAGE.search(reason or "") else default_seconds
+
+
+def merge_failures(*sources: dict) -> dict:
+    """Merge per-repo failure reasons, later sources first; a reason that is not a network loss beats one that is.
+
+    A network reason must not hide an auth or query failure, which would reset that repo's failure clock each poll.
+    """
+    merged: dict = {}
+    for source in sources:
+        for repo, reason in source.items():
+            held = merged.get(repo)
+            if held is None or not is_network_loss(reason) or is_network_loss(held):
+                merged[repo] = reason
+    return merged
 
 
 def github_blind_line(repo: str, reason: str | None, failing_since: dict, clock, default_seconds: int) -> str | None:
-    """The line that ends the watch once a repo's queries have failed too long, counted across watchers."""
-    if reason is None:
+    """The line that ends the watch once GitHub is reachable but a repo's queries have failed too long.
+
+    A network loss never ends the watch, and the repo's failure clock starts again when the network returns.
+    """
+    if reason is None or is_network_loss(reason):
         failing_since.pop(repo, None)
         return None
     limit = github_blind_limit(reason, default_seconds)

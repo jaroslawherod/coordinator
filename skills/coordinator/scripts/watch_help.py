@@ -103,7 +103,8 @@ Lines that end the watch without an event:
 
   blind hc|notes|<repo> · <reason>
                                  that source failed for 15 minutes with the Mac
-                                 awake, or 60 for a GitHub network error: arm again
+                                 awake, or 60 for a GitHub 5xx or rate limit:
+                                 arm again. A network loss is waited out
   owner gone                     the owner's terminal ran no agent in two polls
   parent gone                    the shell that started it exited: arm again
   stopped                        you or a newer watcher stopped this one

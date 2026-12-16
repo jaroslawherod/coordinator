@@ -153,8 +153,9 @@ the tab and do not send again.
   delegate is watched, only pull requests and the notes. `owner gone`, `parent gone` and `blind` mean it
   lost sight of your terminal, its shell, herdr-core, your notes or
   GitHub: arm it again, and tell the user when `blind` repeats. `blind` for
-  GitHub means GitHub was reachable but a query kept failing for 15 minutes,
-  such as an auth, rate limit or missing repo error. The watcher waits out a
+  GitHub means GitHub was reachable but a query kept failing: for 15 minutes
+  for an auth, bad query or missing repo error, and for 60 minutes for an
+  HTTP 5xx or rate limit error. The watcher waits out a
   network loss without printing anything, however long it lasts.
   `no agent <name>` means no live agent has that name: correct the name, or
   drop a delegate that is gone, then arm it again. `no notes <domain>`

@@ -159,10 +159,18 @@ class TestWatchCache(unittest.TestCase):
         self.assertIsNone(watch_cache.github_blind_line("org/repo", None, failing, Clock(), 900))
         self.assertEqual(failing, {})
 
-    def test_blind_line_still_ends_the_watch_for_failures_with_a_reachable_github(self):
-        for reason in ("HTTP 503 Service Unavailable", "API rate limit exceeded", "gh auth login required"):
+    def test_github_outages_and_rate_limits_keep_the_longer_limit(self):
+        for reason in ("HTTP 503 Service Unavailable", "API rate limit exceeded"):
+            failing = {"org/repo": 10_000.0 - 3599}
+            self.assertIsNone(watch_cache.github_blind_line("org/repo", reason, failing, Clock(), 900))
+            failing = {"org/repo": 10_000.0 - 3600}
+            line = watch_cache.github_blind_line("org/repo", reason, failing, Clock(), 900)
+            self.assertIn("for 60 minutes", line)
+
+    def test_other_failures_with_a_reachable_github_end_the_watch_at_the_default_limit(self):
+        for reason in ("gh auth login required", "Could not resolve to a Repository"):
             failing = {"org/repo": 10_000.0 - 900}
-            self.assertIn("blind repo", watch_cache.github_blind_line("org/repo", reason, failing, Clock(), 900))
+            self.assertIn("for 15 minutes", watch_cache.github_blind_line("org/repo", reason, failing, Clock(), 900))
 
     def test_a_network_loss_of_any_length_ends_nothing(self):
         failing = {"org/repo": 10_000.0 - 3 * 3600}
@@ -182,6 +190,8 @@ class TestWatchCache(unittest.TestCase):
         self.assertTrue(watch_cache.is_network_loss("TLS handshake timeout"))
         self.assertFalse(watch_cache.is_network_loss("HTTP 503 Service Unavailable"))
         self.assertFalse(watch_cache.is_network_loss("gh auth login required"))
+        self.assertEqual(watch_cache.github_blind_limit("API rate limit exceeded"), 3600)
+        self.assertEqual(watch_cache.github_blind_limit("HTTP 401 Unauthorized"), 900)
         self.assertEqual(watch_cache.pr_poll_delay(0, base=90, cap=300), 90)
         self.assertEqual(watch_cache.pr_poll_delay(1, base=90, cap=300), 90)
         self.assertEqual(watch_cache.pr_poll_delay(2, base=90, cap=300), 180)

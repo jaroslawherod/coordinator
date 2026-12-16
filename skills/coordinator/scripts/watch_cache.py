@@ -11,6 +11,7 @@ import fleet
 
 PR_CACHE_TTL_SECONDS = 60.0
 STATE_HEARTBEAT_SECONDS = 60.0
+BLIND_GITHUB_OUTAGE_SECONDS = 3600
 PR_BACKOFF_CAP_SECONDS = 300
 UNWATCHED_PR_KEPT_SECONDS = 24 * 3600
 WATCHER_GAP_THAT_FORGETS_FAILURES_SECONDS = 600
@@ -20,6 +21,8 @@ NETWORK_LOSS = re.compile(
     r"connection refused|timed out|temporary failure|network is unreachable|\beof\b",
     re.IGNORECASE,
 )
+
+GITHUB_OUTAGE = re.compile(r"http 50[234]|502 bad gateway|503 service|504 gateway|rate limit", re.IGNORECASE)
 
 
 def load_json(path: str | Path):
@@ -130,7 +133,12 @@ def is_network_loss(reason: str) -> bool:
     return bool(NETWORK_LOSS.search(reason or ""))
 
 
-def github_blind_line(repo: str, reason: str | None, failing_since: dict, clock, limit_seconds: int) -> str | None:
+def github_blind_limit(reason: str, default_seconds: int = 900) -> int:
+    """How long a failure with a reachable GitHub lasts before the watch ends: longer for outages and rate limits."""
+    return BLIND_GITHUB_OUTAGE_SECONDS if GITHUB_OUTAGE.search(reason or "") else default_seconds
+
+
+def github_blind_line(repo: str, reason: str | None, failing_since: dict, clock, default_seconds: int) -> str | None:
     """The line that ends the watch once GitHub is reachable but a repo's queries have failed too long.
 
     A network loss never ends the watch, and the repo's failure clock starts again when the network returns.
@@ -138,10 +146,11 @@ def github_blind_line(repo: str, reason: str | None, failing_since: dict, clock,
     if reason is None or is_network_loss(reason):
         failing_since.pop(repo, None)
         return None
-    if clock.awake_seconds_since(failing_since.setdefault(repo, time.time())) < limit_seconds:
+    limit = github_blind_limit(reason, default_seconds)
+    if clock.awake_seconds_since(failing_since.setdefault(repo, time.time())) < limit:
         return None
     del failing_since[repo]
-    return f"blind {os.path.basename(repo)} · GitHub queries failed for {limit_seconds // 60} minutes · {reason}"
+    return f"blind {os.path.basename(repo)} · GitHub queries failed for {limit // 60} minutes · {reason}"
 
 
 def failures_carried_over(saved: dict, started_at: float) -> dict:

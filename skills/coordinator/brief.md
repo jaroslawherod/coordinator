@@ -39,6 +39,14 @@ Change only <files, apps or areas>. Write only inside this worktree.
 <Shared files you may touch, and how.> Anything else is a question for the
 coordinator, not a change.
 
+## Long runs
+
+Start a run you expect to take more than about 10 minutes as its own terminal
+with `hc run --bg --outlive-parent`, or in a named tmux session. Have it log
+to a file, and poll the log. End that terminal yourself with `hc kill <t>`
+when the run is done. Never start it as a Claude Code background shell, which
+dies when Claude Code restarts.
+
 ## Stop points
 
 Push to `<branch>` once <the checks that gate the push, each by command> pass.

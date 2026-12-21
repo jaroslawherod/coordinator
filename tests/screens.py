@@ -20,3 +20,18 @@ CODEX_UPDATE_SCREEN = (
 CLAUDE_CODE_TRUST_SCREEN = (" Accessing workspace:\n\n /home/user/work/repo\n\n Quick safety check: Is this a project you "
                             "created or one you trust?\n\n ❯ 1. Yes, I trust this folder\n   2. No, exit\n")
 CODEX_WORKING_SCREEN = "› Read /home/user/work/repo/.scratch/BRIEF.md and do what it says.\n\n• Working (3s • esc to interrupt)\n"
+
+ACCOUNT_DIALOG_SCREEN = """  This session belongs to another account
+
+  Started as    first@example.com
+  Logged in as  second@example.com (Second Person)
+
+  \u276f Exit Claude Code
+    Change login
+    Copy to second@example.com (Second Person) and continue
+    Continue, and don't ask again for first@example.com \u2192 second@example.com (Second Person)
+
+
+  enter to confirm \u00b7 esc to exit
+[hc] only its screen: it is blocked; history is not scrolled in this state
+"""

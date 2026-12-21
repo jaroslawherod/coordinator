@@ -177,6 +177,8 @@ def main() -> int:
     parser.add_argument("--in-main-checkout", action="store_true",
                         help="allow a --cwd inside a repo's main checkout, for a domain that works there on purpose")
     args = parser.parse_args()
+    if not fleet.TERMINAL_NAME.fullmatch(args.name):
+        parser.error(f"{args.name!r} is not a terminal name: 1 to 32 of a-z, 0-9, - and _")
     starts_codex = args.agent == fleet.CODEX
     if args.resume and args.brief:
         parser.error("--resume takes an existing session, not --brief")

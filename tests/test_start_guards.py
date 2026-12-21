@@ -42,8 +42,9 @@ class TestStartGuards(unittest.TestCase):
         git("-C", str(repo), "worktree", "add", "-q", "-b", "task", str(worktree))
         return repo, worktree
 
-    def start(self, cwd, *flags: str, listed_delegate: dict, delegate: dict, screen: str = ""):
-        """Run delegate_start.py d1 against a fake hc whose new terminal t2 is listed as listed_delegate and got as
+    def start(self, cwd, *flags: str, listed_delegate: dict, delegate: dict, screen: str = "",
+              name: str = "d1"):
+        """Run delegate_start.py <name> against a fake hc whose new terminal t2 is listed as listed_delegate and got as
         delegate, and whose `hc read` prints screen. Every hc call is logged to self.calls."""
         self.screen.write_text(screen)
         spawned = self.sb.root / "spawned"
@@ -60,7 +61,7 @@ case "$1" in
   read) cat "{self.screen}" ;;
 esac
 """)
-        return self.sb.run_script(COORD_SCRIPTS / "delegate_start.py", "d1", "--task", "t", "--cwd", str(cwd),
+        return self.sb.run_script(COORD_SCRIPTS / "delegate_start.py", name, "--task", "t", "--cwd", str(cwd),
                                   "--brief", str(self.brief), *flags, env_extra={"HC_TERMINAL_ID": "t1"})
 
     def start_claude(self, cwd, *flags: str):
@@ -92,6 +93,16 @@ esac
         self.assertIn("d1 already holds a slot", again.stdout)
         another = check("--starting", "d2")
         self.assertEqual(another.returncode, 1, another.stdout + another.stderr)
+
+    def test_a_name_hc_would_reject_is_refused_before_the_cap_check_holds_a_slot(self):
+        work = self.sb.root / "wt"
+        work.mkdir()
+        refused = self.start(work, "--model", "sonnet", name="release-0.8.0",
+                             listed_delegate={"address": "t2", "agent": "claude-code", "status": "working"},
+                             delegate=make_terminal("t2", "d1", "demo", "working"))
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("a-z, 0-9, - and _", refused.stderr)
+        self.assertFalse((self.sb.state_dir / "cap-checks.jsonl").exists())
 
     def test_main_checkout_detection_covers_its_subfolders_but_not_a_linked_worktree_or_a_plain_folder(self):
         repo, worktree = self.make_repo()

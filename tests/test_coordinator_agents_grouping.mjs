@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onlyWaiting } from "../herdr/mods/coordinator-agents/waiting.js";
-import { buildJumpRowElement, buildJumpRows, buildTree, effectiveParent, subRowName } from "../herdr/mods/coordinator-agents/grouping.js";
+import { buildJumpRowElement, buildJumpRows, buildTree, coordinatorAddresses, effectiveParent, isMetaCoordinator, subRowName } from "../herdr/mods/coordinator-agents/grouping.js";
 import "./test_coordinator_agents_tab_requests.mjs";
 import "./test_coordinator_pane_machine_tag.mjs";
 
@@ -237,7 +237,7 @@ test("remote namespaces keep parents isolated by machine and reciprocal cycles r
   assert.deepEqual(buildTree(cyclic, "a1").map((s) => s.t.address), ["a2"]);
 });
 
-test("3-level coordinator hierarchy nests child coordinators with fleet.parent and breaks coordinator cycles", () => {
+test("3-level coordinator hierarchy nests child coordinators with fleet.parent, makes only an agent with a direct coordinator a meta-coordinator, and breaks coordinator cycles", () => {
   const all = [
     { address: "t0", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.domain": "meta" } },
     { address: "t1", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.domain": "inbox", "fleet.parent": "t0" } },
@@ -255,6 +255,11 @@ test("3-level coordinator hierarchy nests child coordinators with fleet.parent a
       ["t3", ["└"]],
     ],
   );
+  const coordinators = coordinatorAddresses(all);
+  assert.equal(isMetaCoordinator(buildTree(all, "t0"), coordinators), true);
+  assert.equal(isMetaCoordinator(buildTree(all, "t1"), coordinators), false);
+  const coordinatorOnlyDeeper = [{ t: { address: "d" }, lines: ["└"] }, { t: { address: "c" }, lines: ["", "└"] }];
+  assert.equal(isMetaCoordinator(coordinatorOnlyDeeper, new Set(["c"])), false);
   // Reciprocal coordinator fleet.parent cycle breaks deterministically without infinite recursion.
   const coordCycle = [
     { address: "c1", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.parent": "c2" } },

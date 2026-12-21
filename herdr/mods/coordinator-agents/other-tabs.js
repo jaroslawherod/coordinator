@@ -37,9 +37,11 @@ export function splitTabs(tabs, pinned) {
 // Tree geometry: one column per depth. A column's guide runs under the center of the
 // parent's icon, and a row's 14px icon starts where its next column would.
 export const TREE_INDENT = 10;
+// Where a column's guide runs, from the column's left edge.
+export const GUIDE_CENTER = 7;
 const TREE_STEP = 20;
 const STROKE = 1.5;
-const GUIDE = 7 - STROKE / 2;
+const GUIDE = GUIDE_CENTER - STROKE / 2;
 const ROW_MIDDLE = 13 + STROKE / 2;
 const ARM_END = 17;
 const FOLD_CHEVRON = 10;

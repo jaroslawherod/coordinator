@@ -48,7 +48,9 @@ the tab and do not send again.
 ## Watch
 
 - One watcher for the whole fleet. Run it as a background command, with
-  Bash `run_in_background` and no trailing `&`. By default it names only
+  Bash `run_in_background` and no trailing `&`. It runs alone as its own
+  background command. Never chain it with `&` inside a compound command,
+  because then its exit cannot wake the session. By default it names only
   your domain:
 
   ```bash

@@ -59,6 +59,21 @@ esac
         unreadable = send("", "")
         self.assertEqual(unreadable.returncode, 0, unreadable.stdout + unreadable.stderr)
 
+    def test_a_codex_delegate_that_prints_the_title_still_gets_the_message(self):
+        self.sb.write_stub("hc", f"""case "$1" in
+  read) echo "This session belongs to another account" ;;
+  send) echo '{{"ok":true}}' ;;
+esac
+""")
+        codex = make_terminal("t2", "d1", "demo", "working")
+        codex["labels"]["fleet.agent"] = "codex"
+        codex["foreground"] = {"pid": 1001, "argv": ["/opt/codex/bin/codex", "--no-daemon"]}
+        tf = self.sb.root / "terms.json"
+        tf.write_text(json.dumps([make_terminal("t1", None, "demo", "done", role="coordinator"), codex]))
+        sent = self.sb.run_script(COORD_SCRIPTS / "delegate_cap.py", "--domain", "demo", "--to", "d1", "--send", "go",
+                                  "--terminals", str(tf), env_extra={"HC_TERMINAL_ID": "t1"})
+        self.assertEqual(sent.returncode, 0, sent.stdout + sent.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

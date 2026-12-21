@@ -41,7 +41,7 @@ no slot and leaves the line unchanged, though a refusal still joins it.
 Each run is logged to <state_dir>/cap-checks.jsonl, deciding and logging
 under a lock so that two checks at once decide in turn.
 
---send reads the delegate's screen before and after sending, because Claude
+--send reads a Claude Code delegate's screen before and after sending, because Claude
 Code's "This session belongs to another account" dialog opens on the first
 message a session gets after the login changed, and `hc send` still succeeds.
 
@@ -91,8 +91,11 @@ def shows_account_dialog(screen: str) -> bool:
 
 
 def account_dialog_in(to: dict) -> str:
-    """Where the account dialog is open and how the user answers it, or "" when it is not."""
-    if not shows_account_dialog(fleet.read_screen(to["address"], 0)):
+    """Where the account dialog is open and how the user answers it, or "" when it is not.
+
+    Only Claude Code's screen is read. Codex has no prompt box to tell a printed title from the dialog.
+    """
+    if to.get("program") != fleet.CLAUDE or not shows_account_dialog(fleet.read_screen(to["address"], 0)):
         return ""
     return (f"{to.get('name') or to['address']} (terminal {to['address']}) shows Claude Code's "
             f'"{ACCOUNT_DIALOG_TITLE}" dialog. The user answers it in that tab: pick an option with the arrow keys '

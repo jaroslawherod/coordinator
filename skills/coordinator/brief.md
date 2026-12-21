@@ -42,9 +42,10 @@ coordinator, not a change.
 ## Long runs
 
 Start a run you expect to take more than about 10 minutes as its own terminal
-with `hc run --bg`, or in a named tmux session. Have it log to a file, and
-poll the log. Never start it as a Claude Code background shell, which dies
-when Claude Code restarts.
+with `hc run --bg --outlive-parent`, or in a named tmux session. Have it log
+to a file, and poll the log. End that terminal yourself with `hc kill <t>`
+when the run is done. Never start it as a Claude Code background shell, which
+dies when Claude Code restarts.
 
 ## Stop points
 

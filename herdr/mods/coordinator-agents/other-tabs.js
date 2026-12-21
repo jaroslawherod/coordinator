@@ -37,12 +37,16 @@ export function splitTabs(tabs, pinned) {
 // Tree geometry: one column per depth. A column's guide runs under the center of the
 // parent's icon, and a row's 14px icon starts where its next column would.
 export const TREE_INDENT = 10;
+// Where a column's guide runs, from the column's left edge.
+export const GUIDE_CENTER = 7;
 const TREE_STEP = 20;
 const STROKE = 1.5;
-const GUIDE = 7 - STROKE / 2;
+const GUIDE = GUIDE_CENTER - STROKE / 2;
 const ROW_MIDDLE = 13 + STROKE / 2;
 const ARM_END = 17;
 const FOLD_CHEVRON = 10;
+const CHEVRON_SIZE = 14;
+const CHEVRON_GAP = 8;
 
 // The tree lines in front of a nested row, each column the row's full height so guides join
 // across rows. With `fold`, the last column's arm is a chevron that folds the row's sub-agents.
@@ -70,12 +74,12 @@ export function continued(subs) {
   return subs.map((s, i) => (i < last ? s : { ...s, lines: [open(s.lines[0]), ...s.lines.slice(1)] }));
 }
 
-const nestedRow = (id, lines) => h_flex().id(id).pl(TREE_INDENT).pr(8).h(26).flex_none().rounded(8).items_center().text_size(13.5)
+const nestedRow = (id, lines, indent = TREE_INDENT) => h_flex().id(id).pl(indent).pr(8).h(26).flex_none().rounded(8).items_center().text_size(13.5)
   .cursor_pointer().children(lines);
 
 // A tab with no agent: its program's icon (a terminal for a shell) and its name, dimmer than an agent.
-// With `lines`, it hangs under a pinned agent like a sub-agent.
-export function tabRow(t, o, { lines = null, showSpace = false } = {}) {
+// With `lines`, it hangs under a pinned agent like a sub-agent, starting at `indent`.
+export function tabRow(t, o, { lines = null, showSpace = false, indent = TREE_INDENT } = {}) {
   const { tab, space, lead, name } = o;
   const on = tab.id === focused()?.tab;
   const size = lines ? 14 : 16;
@@ -84,7 +88,7 @@ export function tabRow(t, o, { lines = null, showSpace = false } = {}) {
   const label = v_flex().flex_1().min_w(0).justify_center()
     .child(div().truncate().text_color(on ? t.foreground : t.muted).child(name))
     .when(Boolean(machine), (el) => el.child(div().mt(-3).text_size(9.5).text_color(t.dim).truncate().child(machine)));
-  return (lines ? nestedRow(`tab-${tab.id}`, treeLines(t, lines)).child(div().mr(8).child(pic)) : h_flex().id(`tab-${tab.id}`).px(8).h(32).flex_none().rounded(8).items_center().gap(9).text_size(14).cursor_pointer().child(pic))
+  return (lines ? nestedRow(`tab-${tab.id}`, treeLines(t, lines), indent).child(div().mr(8).child(pic)) : h_flex().id(`tab-${tab.id}`).px(8).h(32).flex_none().rounded(8).items_center().gap(9).text_size(14).cursor_pointer().child(pic))
     .when(on, (el) => el.bg(t.selected))
     .hover((s) => s.bg(t.hover))
     .on_click(() => (lead ? run("pane.focus", { pane: lead.pane }) : run("tab.select", { id: tab.id })))
@@ -93,11 +97,14 @@ export function tabRow(t, o, { lines = null, showSpace = false } = {}) {
 }
 
 // Under a pinned agent: a folded "n tabs" row that opens to that space's tabs.
-export function tabsSection(t, tabs, open, toggle) {
-  const toggleRow = nestedRow(`tabs-${tabs[0].space.id}`, treeLines(t, ["└"]))
+// With `nameAt`, as in a meta-coordinator's card, it has no tree lines: its label starts at
+// that x, with the chevron just before it, and each tab's icon starts there too.
+export function tabsSection(t, tabs, open, toggle, { nameAt = null } = {}) {
+  const flat = nameAt !== null;
+  const toggleRow = nestedRow(`tabs-${tabs[0].space.id}`, flat ? [] : treeLines(t, ["└"]), flat ? nameAt - CHEVRON_SIZE - CHEVRON_GAP : TREE_INDENT)
     .hover((s) => s.bg(t.hover))
     .on_click(toggle)
-    .child(div().mr(8).child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(14).flex_none().text_color(t.muted)))
+    .child(div().mr(CHEVRON_GAP).child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(CHEVRON_SIZE).flex_none().text_color(t.muted)))
     .child(div().text_color(t.muted).child(tabs.length === 1 ? "1 tab" : `${tabs.length} tabs`));
-  return [toggleRow, ...(open ? tabs.map((o, i) => tabRow(t, o, { lines: ["", i === tabs.length - 1 ? "└" : "├"] })) : [])];
+  return [toggleRow, ...(open ? tabs.map((o, i) => tabRow(t, o, flat ? { lines: [], indent: nameAt } : { lines: ["", i === tabs.length - 1 ? "└" : "├"] })) : [])];
 }

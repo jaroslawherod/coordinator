@@ -2,24 +2,22 @@
 // Opened with mod.open (Cmd-K), it's the agent jumper: the top-level agents, in the list's order.
 
 import { View, div, svg } from "gpui-kit";
-import { spaceTile } from "./tile.js";
-import { icon } from "./icon.js";
+import { mix, spaceTile } from "./tile.js";
 import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
-import { OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
+import { GUIDE_CENTER, OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
-import { buildTree, coordinatorAddresses, foldTree, subRowName } from "./grouping.js";
+import { buildTree, foldTree, isMetaCoordinator, subRowName } from "./grouping.js";
 import { initJumper, jumpRowsFor, jumpTo, renderJumper } from "./jumper.js";
 import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { RETRY_MS, tabRequestRetryDue, tabRequestSteps } from "./tab-requests.js";
+import { agentMenu, sortMenu, sortOf } from "./menus.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, machines, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout } from "herdr";
+import { agents, terminals, panes, focused, spaces, machines, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, props, window, layout } from "herdr";
 
-// What the inbox plugin reports on a session's terminal: why the agent stopped,
-// then the Asks, Finds and PRs counts. The colors are the inbox's own, for dark
-// and light appearances.
+// What the inbox plugin reports on a session's terminal: the Asks, Finds and PRs
+// counts. The colors are the inbox's own, for dark and light appearances.
 const INBOX_COUNTS = [
-  ["inbox.stop", "#ffa3b0", "#a5293d"],
   ["inbox.needs-you", "#ffc107", "#745417"],
   ["inbox.findings", "#cab0ff", "#7b00e8"],
   ["inbox.prs", "#8cc8c0", "#006363"],
@@ -58,12 +56,25 @@ const kidStatus = (k, listed) => {
 // errored agent, or a finished turn. Findings and PRs don't count.
 const needsUser = (status, labels) =>
   Boolean(labels?.["inbox.needs-you"] || labels?.["inbox.stop"]) || status === "blocked" || status === "error" || status === "done";
-const SORTS = [
-  { id: "priority", label: "Priority", icon: "clock" },
-  { id: "grouped", label: "Grouped by space", icon: "layers" },
-];
-const DEFAULT_SORT_ID = "grouped";
-const sortOf = () => SORTS.find((s) => s.id === (shared("agents.sort") ?? DEFAULT_SORT_ID)) ?? SORTS[0];
+// Why the inbox plugin says a session stopped, such as "! API error: resume".
+const STOP_LABEL = "inbox.stop";
+const STOP_ICON = "mods/coordinator-agents/circle-alert.svg";
+// How a row shows that it waits on the user: its name turns `foreground`, as the row on screen does,
+// and a blocked agent's status is a hollow ring in WAITING_RING instead of a filled dot.
+const nameColor = (t, { on, waiting }) => (on || waiting ? t.foreground : t.muted);
+const WAITING_RING = (t) => t.dim;
+const mostUrgent = (statuses) => statuses.reduce((top, s) => ((RANK[s] ?? 0) > (RANK[top] ?? 0) ? s : top));
+// A meta-coordinator's card: its sub-agents' names start where the meta's does, after its 5px inset,
+// 20px tile and 8px gap, and their delegates' tree guides run under the start of those names.
+const META_ROW_PAD = 6;
+const CARD_NAME_INDENT = META_ROW_PAD + 20 + 8;
+// How far a card's background moves from the sidebar's `chrome` toward `foreground`.
+const CARD_TINT = 0.035;
+const CARD_TREE_INDENT = CARD_NAME_INDENT + 4 - GUIDE_CENTER;
+// The space between a tree row's arm and its name.
+const NAME_AFTER_ARM = 5;
+// The program every agent is assumed to run; any other program's name follows the agent's name.
+const DEFAULT_PROGRAM_KEY = "claude";
 // Addresses of pinned agents in the order dragged, in shared settings.
 const PIN_ORDER = "agents.pinned.order";
 // How far, in points, the pointer moves with the button held before a press on a pinned row becomes a drag.
@@ -210,10 +221,13 @@ export default class Agents extends View {
   }
 
   // An agent's name with its inbox counts right after it.
-  nameCell(t, address, name, color, suffix = null) {
+  // With `program`, a program other than the default one follows the name, in `dim`.
+  nameCell(t, address, name, color, { suffix = null, semibold = false, program = null } = {}) {
     const inbox = this.inboxLine(t, address);
+    const programName = program && program.key !== DEFAULT_PROGRAM_KEY ? program.name : null;
     return h_flex().flex_1().min_w(0).gap(8).items_center()
-      .child(div().flex_shrink(1).min_w(0).truncate().text_color(color).child(name))
+      .child(div().flex_shrink(1).min_w(0).truncate().text_color(color).when(semibold, (el) => el.font_semibold()).child(name))
+      .when(Boolean(programName), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(programName)))
       .when(Boolean(inbox), (el) => el.child(inbox))
       .when(Boolean(suffix), (el) => el.child(suffix));
   }
@@ -271,90 +285,6 @@ export default class Agents extends View {
     return new Map([...indexes].map(([address, index]) => [address, colors[index]]));
   }
 
-  // An agent's right-click menu: pin or unpin it, and pick its color.
-  agentMenu(t, address) {
-    const agent = agents().find((a) => a.address === address);
-    const pinned = Boolean(agent?.pinned);
-    const tab = agent?.tab;
-    const mine = indexOf(terminals().find((x) => x.address === address)?.labels?.[LABEL]);
-    const done = () => closeOverlay(props().overlay);
-    return v_flex()
-      .w_full()
-      .p(5)
-      .bg(t.popover)
-      .text_size(12.8)
-      .child(h_flex()
-        .id("agent-pin")
-        .h(31)
-        .px(8)
-        .gap(9)
-        .rounded(7)
-        .items_center()
-        .text_color(t.foreground)
-        .hover((el) => el.bg(t.hover))
-        .on_click(() => {
-          run("terminal.pin", { terminal: address, pinned: !pinned });
-          done();
-        })
-        .child(svg(`mods/workspace-chrome/${pinned ? "pin-off" : "pin"}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(pinned ? "Unpin" : "Pin to the top")))
-      .when(Boolean(tab), (el) => el.child(h_flex()
-        .id("agent-rename")
-        .h(31)
-        .px(8)
-        .gap(9)
-        .rounded(7)
-        .items_center()
-        .text_color(t.foreground)
-        .hover((s) => s.bg(t.hover))
-        .on_click(() => {
-          done();
-          run("tab.rename", { id: tab });
-        })
-        .child(svg("mods/workspace-chrome/square-pen.svg").size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child("Rename"))))
-      .child(div().mx(3).my(4).h(1).bg(t.border))
-      .child(div().px(8).pt(2).pb(6).text_size(11).text_color(t.dim).child("Color"))
-      .child(h_flex().px(8).pb(5).flex_wrap().gap(8).children(palette(t).map((color, index) => div()
-        .id(`color-${index}`)
-        .size(24)
-        .rounded(6)
-        .bg(color)
-        .cursor_pointer()
-        .border(2)
-        .border_color(index === mine ? t.foreground : color)
-        .on_click(() => {
-          hc(["label", address, `${LABEL}=${index}`]);
-          done();
-        }))));
-  }
-
-  sortMenu(t) {
-    const on = sortOf().id;
-    return v_flex()
-      .w_full()
-      .p(5)
-      .bg(t.popover)
-      .text_size(12.8)
-      .child(div().px(8).pt(4).pb(6).text_size(11).text_color(t.dim).child("Sort agents"))
-      .children(SORTS.map((s) => h_flex()
-        .id(`sort-${s.id}`)
-        .h(31)
-        .px(8)
-        .gap(9)
-        .rounded(7)
-        .items_center()
-        .text_color(t.foreground)
-        .hover((el) => el.bg(t.hover))
-        .on_click(() => {
-          setShared("agents.sort", s.id);
-          closeOverlay(props().overlay);
-        })
-        .child(svg(`mods/workspace-chrome/${s.icon}.svg`).size(14).flex_none().text_color(t.muted))
-        .child(div().flex_1().child(s.label))
-        .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
-  }
-
   peek(addr) {
     run("terminal.peek", { terminal: addr });
   }
@@ -364,20 +294,41 @@ export default class Agents extends View {
     return buildTree(all, addr, lead);
   }
 
-  subRow(t, s, shown, compact, namesByAddress = null) {
+  // The letter tile at the front of a top-level row: 20px for a meta-coordinator, 18px for the
+  // rest. Rows inside a card and tree rows have none: where they sit says what they belong to.
+  rowTile(t, { letter, color, caret = null, meta = false }) {
+    return spaceTile(t, { name: letter, color, icon: caret }, meta ? 20 : 18);
+  }
+
+  // A sub-agent waits on the user by its own state or its inbox labels.
+  kidWaiting(k) {
+    return needsUser(this.listed.get(k.address) ?? k.status, this.labelsOf.get(k.address));
+  }
+
+  // A sub-agent's status: working while it rests and a sub-agent its fold hides works.
+  kidShownStatus(s) {
+    const own = kidStatus(s.t, this.listed);
+    const hiddenWorking = !s.open && s.hidden.some((h) => kidStatus(h, this.listed) === "working");
+    return own === "idle" && hiddenWorking ? "working" : own;
+  }
+
+  // Shown when the sub-agent, or a folded one holding it, is on screen.
+  kidOnScreen(s, shown) {
+    return s.t.address === shown || (!s.open && s.hidden.some((h) => h.address === shown));
+  }
+
+  focusKid(k) {
+    return this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address);
+  }
+
+  // A 26px tree row. In a card, `indent` puts its guides under the card rows' names, and the
+  // sub-agent on screen takes `selected`, since the card is already `raised`.
+  subRow(t, s, shown, namesByAddress = null, { indent = TREE_INDENT, onBg = t.raised } = {}) {
     const k = s.t;
-    const folded = !s.open;
-    const hiddenWorking = folded && s.hidden.some((h) => kidStatus(h, this.listed) === "working");
-    const own = kidStatus(k, this.listed);
-    const st = own === "idle" && hiddenWorking ? "working" : own;
-    const on = k.address === shown || (folded && s.hidden.some((h) => h.address === shown));
-    const bright = on || needsUser(this.listed.get(k.address) ?? k.status, this.labelsOf.get(k.address));
-    const pic = icon(k.program, 14, bright ? t.foreground : t.muted, !this.coordinators.has(k.address));
-    // A sub-agent's questions go to its coordinator, so a blocked sub-agent gets a plain dot, never "Needs you".
-    const blockedDot = div().size(7).mx(3).flex_none().rounded(4).bg(t.blocked);
+    const on = this.kidOnScreen(s, shown);
     return h_flex()
       .id(`sub-${k.address}`)
-      .pl(TREE_INDENT)
+      .pl(indent)
       .pr(8)
       .rounded(8)
       .h(26)
@@ -385,18 +336,57 @@ export default class Agents extends View {
       .gap(0)
       .items_center()
       .text_size(13.5)
-      .when(on, (el) => el.bg(t.raised))
+      .when(on, (el) => el.bg(onBg))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => (this.listed.has(k.address) ? run("pane.focus", { terminal: k.address }) : this.peek(k.address)))
+      .on_click(() => this.focusKid(k))
       .children(treeLines(t, s.lines, s.kids > 0 ? { id: `fold-${k.address}`, open: s.open, toggle: (e, cx) => this.toggleNested(k.address, e, cx) } : null))
-      .child(div().mr(8).w(14).flex_none().when(Boolean(pic), (el) => el.child(pic)))
-      .child(this.nameCell(t, k.address, subRowName(k, namesByAddress), bright ? t.foreground : t.muted, folded ? this.countBadge(t, s.kids) : null))
-      .child(st === "blocked" ? blockedDot : this.status(t, { status: st }, compact));
+      .child(div().w(NAME_AFTER_ARM).flex_none())
+      .child(this.nameCell(t, k.address, subRowName(k, namesByAddress), nameColor(t, { on, waiting: this.kidWaiting(k) }), {
+        program: k.program, suffix: s.open ? null : this.countBadge(t, s.kids),
+      }))
+      .child(this.status(t, { status: this.kidShownStatus(s), address: k.address }));
+  }
+
+  // A meta-coordinator's direct sub-agent, as a 34px row in its card whose name lines up with the
+  // meta's. With sub-agents of its own, its folded count badge opens them, and while they are open,
+  // hovering the row shows a chevron in the badge's place that folds them.
+  cardRow(t, s, shown, namesByAddress) {
+    const k = s.t;
+    const on = this.kidOnScreen(s, shown);
+    const toggle = (e, cx) => this.toggleNested(k.address, e, cx);
+    const showFoldChevron = s.kids > 0 && s.open && this.hovered === k.address;
+    const foldChevron = div().id(`fold-${k.address}`).flex_none().cursor_pointer().on_click(toggle)
+      .child(svg("mods/workspace-chrome/chevron-down.svg").size(10).text_color(t.dim));
+    const suffix = !s.open ? this.countBadge(t, s.kids, { id: `badge-${k.address}`, toggle }) : showFoldChevron ? foldChevron : null;
+    return h_flex()
+      .id(`sub-${k.address}`)
+      .pl(CARD_NAME_INDENT)
+      .pr(8)
+      .h(34)
+      .flex_none()
+      .rounded(8)
+      .items_center()
+      .gap(9)
+      .text_size(14)
+      .when(on, (el) => el.bg(t.selected))
+      .cursor_pointer()
+      .hover((el) => el.bg(t.hover))
+      .on_click(() => this.focusKid(k))
+      .on_hover((hovered, cx) => {
+        if (hovered) this.hovered = k.address;
+        else if (this.hovered === k.address) this.hovered = null;
+        cx.notify();
+      })
+      .child(this.nameCell(t, k.address, subRowName(k, namesByAddress), nameColor(t, { on, waiting: this.kidWaiting(k) }), { program: k.program, suffix }))
+      .child(this.status(t, { status: this.kidShownStatus(s), address: k.address }));
   }
 
   // How many sub-agents a folded row holds, in an outline so it doesn't read as an inbox count.
-  countBadge(t, n) {
-    return div().flex_none().px(4).h(14).rounded(4).border(1).border_color(t.border).text_size(10.5).text_color(t.dim).flex().items_center().child(String(n));
+  // With `toggle`, clicking it opens the fold.
+  countBadge(t, n, { id = null, toggle = null } = {}) {
+    return div().flex_none().px(4).h(14).rounded(4).border(1).border_color(t.border).text_size(10.5).text_color(t.dim).flex().items_center()
+      .when(Boolean(toggle), (el) => el.id(id).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(toggle))
+      .child(String(n));
   }
 
   // An idle or done agent whose sub-agents, at any depth, are working shows as working.
@@ -406,22 +396,25 @@ export default class Agents extends View {
     return subWorking ? "working" : a.status;
   }
 
-  // compact: a ! for blocked where a header already says "Needs you".
-  status(t, a, compact = false) {
-    const color = t[a.status] ?? t.dim;
+  // With `a.address`, a stop the inbox plugin reports for that agent takes the mark's place.
+  status(t, a) {
+    const stop = a.address ? this.labelsOf.get(a.address)?.[STOP_LABEL] : null;
+    // The circle already reads "!", so its tooltip drops the label's leading "! ".
+    if (stop) return h_flex().id(`stop-${a.address}`).w(13).flex_none().justify_center().tooltip(stop.replace(/^!\s*/, ""))
+      .child(svg(STOP_ICON).size(12).text_color(WAITING_RING(t)));
+    const dot = () => div().size(7).mx(3).flex_none().rounded(4);
     // Working: a dot that fades in and out. A slow fade stays smooth at the app's ~30 fps animation rate; a spinner shows every frame step.
-    if (a.status === "working") return div().size(7).mx(3).flex_none().rounded(4).bg(t.working).loop("opacity", { from: 0.25, to: 1, period: 1700 });
-    if (a.status === "blocked" && compact) return div().size(14).flex_none().rounded(4).bg(t.blocked + "26").text_size(10.5).font_bold().text_color(t.blocked).flex().items_center().justify_center().child("!");
-    if (a.status === "blocked") return div().flex_none().px(6).h(18).rounded(5).bg(t.blocked + "26").text_size(10.5).font_semibold().text_color(t.blocked).flex().items_center().child("Needs you");
-    // Idle: nothing, in the same space, so rows stay aligned; done: a steady dot.
-    if (a.status === "idle") return div().size(7).mx(3).flex_none();
-    return div().size(7).mx(3).flex_none().rounded(4).bg(a.status === "done" ? color : t.dim + "00");
+    if (a.status === "working") return dot().bg(t.working).loop("opacity", { from: 0.25, to: 1, period: 1700 });
+    if (a.status === "blocked") return dot().border(1.5).border_color(WAITING_RING(t));
+    if (a.status === "done") return dot().bg(t.done);
+    // Idle: nothing, in the same space, so rows stay aligned.
+    return dot();
   }
 
   render(cx) {
     const t = theme();
-    if (props()?.sortMenu) return this.sortMenu(t);
-    if (props()?.agentMenu) return this.agentMenu(t, props().agentMenu);
+    if (props()?.sortMenu) return sortMenu(t);
+    if (props()?.agentMenu) return agentMenu(t, props().agentMenu);
     if (props()?.newMenu) return newMenu(t, this);
     if (isJumper()) return this.jumper(t);
     const collapsed = narrow();
@@ -434,7 +427,6 @@ export default class Agents extends View {
     this.applyTabRequests(all);
     this.colorOf = this.ensureColors(every);
     this.labelsOf = new Map(all.map((x) => [x.address, x.labels ?? {}]));
-    this.coordinators = coordinatorAddresses(all);
     const shown = focused()?.agent;
     // The agent on screen keeps its row marked while a mod pane beside it, such as the inbox, holds the keyboard.
     const focusedAgent = every.find((a) => a.focused);
@@ -449,18 +441,49 @@ export default class Agents extends View {
 
     const names = this.names(every);
     const { ownedBy, rest: unownedTabs } = collapsed ? { ownedBy: new Map(), rest: [] } : splitTabs(otherTabs(), pinned);
-    const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
-      const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
+    const tabsOf = (a, layout = {}) => {
       const tabs = ownedBy.get(a.address);
-      const unfolded = foldTree(subs, (address) => this.nestedOpen.has(address));
-      const shownSubs = tabs ? continued(unfolded) : unfolded;
       const toggle = (_e, cx) => {
         this.tabsOpen.has(a.address) ? this.tabsOpen.delete(a.address) : this.tabsOpen.add(a.address);
         cx.notify();
       };
-      return [r, ...shownSubs.map((s) => this.subRow(t, s, shown, byPriority, names)), ...(tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle) : [])];
+      return tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle, layout) : [];
+    };
+    const withKids = (a, i) => {
+      const subs = collapsed ? [] : this.tree(all, a.address);
+      if (isMetaCoordinator(subs)) return [metaCard(a, i, subs)];
+      const r = row(a, i, subs);
+      if (this.folded.has(a.address)) return [r];
+      const unfolded = foldTree(subs, (address) => this.nestedOpen.has(address));
+      const shownSubs = ownedBy.has(a.address) ? continued(unfolded) : unfolded;
+      return [r, ...shownSubs.map((s) => this.subRow(t, s, shown, names)), ...tabsOf(a)];
+    };
+
+    // A meta-coordinator and its direct sub-agents in one tinted card, the meta as its top row.
+    // Folded, the card holds only the meta row, which takes the most urgent state among it and them.
+    const metaCard = (a, i, subs) => {
+      const isFolded = this.folded.has(a.address);
+      const direct = subs.filter((s) => s.lines.length === 1).map((s) => s.t);
+      const own = this.shownStatus(all, a);
+      const status = isFolded ? mostUrgent([own, ...direct.map((k) => kidStatus(k, this.listed))]) : own;
+      const waiting = needsUser(a.status, this.labelsOf.get(a.address)) || (isFolded && (needsUser(status) || direct.some((k) => this.kidWaiting(k))));
+      const inside = isFolded ? [] : [
+        ...foldTree(subs, (address) => this.nestedOpen.has(address)).map((s) => (s.lines.length === 1
+          ? this.cardRow(t, s, shown, names)
+          : this.subRow(t, { ...s, lines: s.lines.slice(1) }, shown, names, { indent: CARD_TREE_INDENT, onBg: t.selected }))),
+        ...tabsOf(a, { nameAt: CARD_NAME_INDENT }),
+      ];
+      return v_flex()
+        .id(`card-${a.address}`)
+        .flex_none()
+        .my(2)
+        .mx(-1)
+        .p(2)
+        .rounded(10)
+        .bg(mix(t.chrome, t.foreground, CARD_TINT))
+        .when(a.pinned, (el) => dropTarget(el, a))
+        .child(row(a, i, subs, { status, waiting }))
+        .children(inside);
     };
 
     // Folds or opens an agent's sub-agents. With Option, every agent's, to match the one clicked.
@@ -485,8 +508,38 @@ export default class Agents extends View {
       setShared(PIN_ORDER, [...order, ...offline]);
     };
 
-    const row = (a, i, subs = []) => {
-      const pic = icon(a.program, 16, t.foreground);
+    // Where a dragged pinned agent can land: a pinned row, or a pinned meta's whole card.
+    const dropTarget = (el, a) => el
+      .when(dragging && this.dragOver !== a.address && this.dragged === a.address, (el) => el.opacity(0.5))
+      .when(dragging && this.dragOver === a.address && this.dragged !== a.address, (el) => el.relative().child(
+        div().absolute().left(0).right(0).h(2).bg(t.accent)
+          .when(pinnedIndex(this.dragged) < pinnedIndex(a.address), (line) => line.bottom(0))
+          .when(pinnedIndex(this.dragged) > pinnedIndex(a.address), (line) => line.top(0))))
+      .on_mouse_move((e, cx) => {
+        const movedFarEnough = this.press && Math.abs(e.position.y - this.press.y) >= DRAG_START_DISTANCE;
+        if (!this.dragged && movedFarEnough) this.dragged = this.press.address;
+        if (this.dragged && this.dragOver !== a.address) {
+          this.dragOver = a.address;
+          cx.notify();
+        }
+      })
+      .on_mouse_up("left", (_e, cx) => {
+        const from = this.dragged;
+        this.press = null;
+        this.dragged = null;
+        this.dragOver = null;
+        if (from && from !== a.address) movePinned(from, a.address);
+        cx.notify();
+      });
+    // A press on a pinned agent's own row, then a move, drags it. A press on a sub-agent's row in its card does not.
+    const dragStart = (el, a) => el.on_mouse_down("left", (e) => {
+      const onFoldTile = this.pressOnFoldTile;
+      this.pressOnFoldTile = false;
+      this.press = onFoldTile ? null : { address: a.address, y: e.position.y };
+    });
+
+    // `meta`: the agent heads a meta-coordinator's card, with the status and waiting state the card gives it.
+    const row = (a, i, subs = [], meta = null) => {
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       if (collapsed) {
@@ -501,27 +554,26 @@ export default class Agents extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
-          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, { ...a, status: this.shownStatus(all, a) }, true)));
+          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, { status: this.shownStatus(all, a), address: a.address })));
       }
-      const nameColor = a.address === viewed || needsUser(a.status, this.labelsOf.get(a.address)) ? t.foreground : t.muted;
       const isPinned = a.pinned;
-      // Under a space header the space goes without saying; without one (priority,
-      // pinned) the space's letter tile stands in for the program icon.
-      const full = byPriority || isPinned;
+      const isMeta = Boolean(meta);
+      const waiting = meta?.waiting ?? needsUser(a.status, this.labelsOf.get(a.address));
       // With sub-agents, hovering the row turns the tile's letter into the fold caret.
       const caret = subs.length > 0 && this.hovered === a.address
         ? `mods/workspace-chrome/chevron-${this.folded.has(a.address) ? "right" : "down"}.svg`
         : null;
-      const lead = full || !pic || caret ? spaceTile(t, { id: a.space, name: a.space_name, color: this.colorOf.get(a.address), icon: caret }) : pic;
+      const lead = this.rowTile(t, { letter: a.space_name, color: this.colorOf.get(a.address), caret, meta: isMeta });
       return h_flex()
         .id(`ag-${a.address}`)
-        .px(8)
-        .h(32)
+        .pl(isMeta ? META_ROW_PAD : 8)
+        .pr(8)
+        .h(isMeta ? 40 : 34)
         .flex_none()
         .text_size(14)
         .rounded(8)
         .items_center()
-        .gap(9)
+        .gap(isMeta ? 8 : 9)
         .when(a.address === viewed, (el) => el.bg(t.selected))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
@@ -534,33 +586,7 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .when(isPinned, (el) => el
-          .when(dragging && this.dragOver !== a.address && this.dragged === a.address, (el) => el.opacity(0.5))
-          .when(dragging && this.dragOver === a.address && this.dragged !== a.address, (el) => el.relative().child(
-            div().absolute().left(0).right(0).h(2).bg(t.accent)
-              .when(pinnedIndex(this.dragged) < pinnedIndex(a.address), (line) => line.bottom(0))
-              .when(pinnedIndex(this.dragged) > pinnedIndex(a.address), (line) => line.top(0))))
-          .on_mouse_down("left", (e) => {
-            const onFoldTile = this.pressOnFoldTile;
-            this.pressOnFoldTile = false;
-            this.press = onFoldTile ? null : { address: a.address, y: e.position.y };
-          })
-          .on_mouse_move((e, cx) => {
-            const movedFarEnough = this.press && Math.abs(e.position.y - this.press.y) >= DRAG_START_DISTANCE;
-            if (!this.dragged && movedFarEnough) this.dragged = this.press.address;
-            if (this.dragged && this.dragOver !== a.address) {
-              this.dragOver = a.address;
-              cx.notify();
-            }
-          })
-          .on_mouse_up("left", (_e, cx) => {
-            const from = this.dragged;
-            this.press = null;
-            this.dragged = null;
-            this.dragOver = null;
-            if (from && from !== a.address) movePinned(from, a.address);
-            cx.notify();
-          }))
+        .when(isPinned, (el) => dragStart(isMeta ? el : dropTarget(el, a), a))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: "coordinator-agents", kind: "popup", at: "pointer", width: 168, height: 235, props: { agentMenu: a.address } });
@@ -571,9 +597,9 @@ export default class Agents extends View {
             .on_click((e, cx) => toggleFold(a, e, cx)))
           .child(lead))
         .child(v_flex().flex_1().min_w(0).justify_center()
-          .child(h_flex().min_w(0).child(this.nameCell(t, a.address, names.get(a.address), nameColor)))
+          .child(h_flex().min_w(0).child(this.nameCell(t, a.address, names.get(a.address), nameColor(t, { on: a.address === viewed, waiting }), { program: a.program, semibold: isMeta })))
           .when(Boolean(machine), el => el.child(div().mt(-3).text_size(9.5).text_color(t.dim).truncate().child(machine))))
-        .child(this.status(t, { ...a, status: this.shownStatus(all, a) }, byPriority && !isPinned));
+        .child(this.status(t, { status: meta?.status ?? this.shownStatus(all, a), address: a.address }));
     };
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a
@@ -612,7 +638,7 @@ export default class Agents extends View {
         .when(byPriority || !open, (el) => el.child(div().text_color(t.dim).child(String(g.members.length))))
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none().text_color(t.dim))
         .child(div().flex_1())
-        .when(!open && !byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top }, true)));
+        .when(!open && !byPriority && top && top !== "idle", (el) => el.child(this.status(t, { status: top })));
     };
     const rows = collapsed
       ? list.flatMap(withKids)

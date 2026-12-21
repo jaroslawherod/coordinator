@@ -71,6 +71,10 @@ export function coordinatorAddresses(all) {
   return new Set([...labeled, ...parentOf.values()]);
 }
 
+// A meta-coordinator: an agent with a direct sub-agent, from buildTree, labeled fleet.role=coordinator.
+// A sub-agent that only has sub-agents of its own does not make one.
+export const isMetaCoordinator = (subs) => subs.some((s) => s.lines.length === 1 && s.t.labels?.["fleet.role"] === "coordinator");
+
 export function buildTree(all, rootAddr, lead = [], context = null) {
   let ctx = context;
   if (!ctx) {
@@ -253,5 +257,5 @@ export function buildJumpRowElement(r, i, {
       : spaceTile(t, { id: a.space, name: a.space_name, color }))
     .child(view.nameCell(t, address, name, nameColor))
     .when(Boolean(hint), (el) => el.child(div().flex_shrink(0).text_size(10).text_color(t.dim).child(hint)))
-    .child(view.status(t, { status }));
+    .child(view.status(t, { status, address }));
 }

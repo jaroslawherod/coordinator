@@ -58,17 +58,17 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 - The Priority sections are "Needs you" in `blocked`, "Done" in `done`, "Working" in `working` and "Idle" in `dim`. Each shows its count.
 - Group headers are 30px with 11px medium text.
 - Each agent is a 34px row with 8px corners and 14px text. It shows an 18px letter tile, the name, the inbox counts, the machine for a remote agent, and the status.
-- An agent not running Claude Code shows the program's name after its own, in 11.5px `dim` text. Sub-agent rows do too.
+- An agent or sub-agent not running Claude Code shows the program's name after its own, in 11.5px `dim` text.
 - The agent's tile has the space tile's shape and gradient, filled with the agent's own color. Its letter is the first letter of the agent's space's name.
 - The name is the tab's name if someone named it, otherwise the agent's own title. An automatic tab number shows as the program's name, unless two rows in one space would then read the same.
 - An agent on another machine shows that machine's name under its own name, in 9.5px `dim` text.
 - The row of the agent on screen has the `selected` background.
 
-A meta-coordinator is a top-level agent with a coordinator among its direct sub-agents. It and they share one card.
+A meta-coordinator is a top-level agent with a direct sub-agent labeled `fleet.role=coordinator`. It and its direct sub-agents share a card.
 
 - The card is `chrome` moved 3.5% toward `foreground`, borderless, with 10px corners and 2px padding and margins.
-- The meta's row is 40px, with a 20px tile and its name in semibold.
-- Each direct sub-agent is a 34px row with no icon, its name lined up with the meta's. Their sub-agents are tree rows in the card.
+- The meta's row is 40px, with a 20px tile and a semibold name.
+- Each direct sub-agent is an icon-free 34px row, its name in line with the meta's. Their sub-agents are tree rows.
 
 The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 150px wide together, with a `dim` "·" between parts. In order they are why the agent stopped, then the Asks, Finds and PRs counts. Each part shows its label's text in its own color.
 
@@ -82,7 +82,7 @@ The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 
 The status sits at the right end of each row.
 
 - Working is a 7px dot in `working` whose opacity fades between 25% and 100% every 1.7 seconds. An idle or done agent shows it too while any of its sub-agents, at any depth, is working.
-- Blocked is a 7px hollow ring, 1.5px wide, in `dim`. The agent's name turns `foreground`, which marks anything waiting on the person.
+- Blocked is a 7px hollow `dim` ring, 1.5px wide. The name turns `foreground`, as for anything waiting on the person.
 - Done is a 7px dot in `done`.
 - Idle is an empty space of the same width, so rows stay aligned.
 
@@ -90,14 +90,14 @@ Sub-agents sit under their parent, one 26px row each.
 
 - Tree lines are 1.5px in `input`. Rows start 10px in, with a 20px column per depth. Each guide runs unbroken under the parent's icon center and ends at its last sub-agent, which turns off it with a rounded corner. Other rows branch off with a straight arm.
 - A nested agent with sub-agents of its own shows a 10px `dim` chevron in place of its arm. It starts folded, and clicking the chevron opens or folds it. Folded, it shows its sub-agent count in an outlined 10.5px `dim` badge, and the working dot when a hidden agent works, never a hidden blocked one.
-- Each row has no icon. It shows the name in 13.5px text 5px after its arm, the inbox counts and the status.
+- Each row shows, with no icon, its 13.5px name 5px after its arm, the inbox counts and the status.
 - A coordinator is a terminal labeled `fleet.role=coordinator`, or one with sub-agents of its own.
 - A blocked sub-agent shows the same ring. Its questions go to its coordinator; the parent takes its Priority rank. After a restart, `fleet.parent` and `fleet.domain` regroup live delegates under the new coordinator.
 - The sub-agent on screen is drawn in `foreground` on the `raised` background. The others are `muted`.
 
 Tabs with no agent in them, such as a shell, have no agent row. They show in two places.
 
-- Under a pinned agent, after its sub-agents, a 26px row reads "n tabs" with a 14px chevron, folded at first. Opened, it lists that space's tabs one level deeper, each with its program's 14px icon in one color, or a terminal icon for a shell, and its name in `muted`. A space with several pinned agents shows its tabs under the first.
+- Under a pinned agent, after its sub-agents, a 26px row reads "n tabs" with a 14px chevron, folded at first. Opened, it lists that space's tabs one level deeper, each with its program's 14px icon in one color, or a terminal icon for a shell, and its name in `muted`. A space with several pinned agents shows its tabs under the first. In a meta's card it has no tree lines and starts where names do.
 - Tabs of a space with no pinned agent go in one "Other tabs" group at the bottom, folded at first. Each row is 32px and shows its space's name at the right in 9.5px `dim` text.
 - A tab's name is the tab's name if someone named it, otherwise its program and folder, such as "zsh · Code". Two tabs in one space that read the same get " #" and their position added.
 
@@ -148,8 +148,8 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - While dragging, the row being moved drops to 50% opacity. A 2px `accent` line marks where it will land, above or below the row under the pointer.
 - Releasing over another pinned row moves the agent there. The order is saved and survives a restart. A newly pinned agent goes last, and a pinned agent that isn't running keeps its place.
 - Hovering a row that has sub-agents shows a tile with a chevron in place of the lead icon. The chevron points down when open and right when folded. Clicking the chevron folds or opens the sub-agents.
-- In a card, a folded sub-agent's count badge opens it. While it is open, hovering its row shows a chevron there that folds it.
-- A folded meta's card holds only its row, which shows the most urgent state among the meta and its direct sub-agents.
+- In a card, a folded sub-agent's count badge opens it. Once open, a chevron shown on hover folds it.
+- A folded meta's card holds only its row, showing the most urgent state among it and its direct sub-agents.
 - Option-clicking either kind of chevron folds or opens every row of that kind, to match the one clicked.
 - Opened nested agents stay open after a restart, kept by terminal. A folded one holding the agent on screen is drawn as on screen.
 - Clicking a group header folds the group. A folded header shows its count and a right chevron. A folded space group also shows its most urgent status, unless that is idle.

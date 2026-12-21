@@ -237,7 +237,7 @@ test("remote namespaces keep parents isolated by machine and reciprocal cycles r
   assert.deepEqual(buildTree(cyclic, "a1").map((s) => s.t.address), ["a2"]);
 });
 
-test("3-level coordinator hierarchy nests child coordinators with fleet.parent, makes only an agent with a direct coordinator a meta-coordinator, and breaks coordinator cycles", () => {
+test("3-level coordinator hierarchy nests child coordinators with fleet.parent, makes only an agent with a direct sub-agent labeled coordinator a meta-coordinator, and breaks coordinator cycles", () => {
   const all = [
     { address: "t0", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.domain": "meta" } },
     { address: "t1", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.domain": "inbox", "fleet.parent": "t0" } },
@@ -255,11 +255,20 @@ test("3-level coordinator hierarchy nests child coordinators with fleet.parent, 
       ["t3", ["└"]],
     ],
   );
-  const coordinators = coordinatorAddresses(all);
-  assert.equal(isMetaCoordinator(buildTree(all, "t0"), coordinators), true);
-  assert.equal(isMetaCoordinator(buildTree(all, "t1"), coordinators), false);
-  const coordinatorOnlyDeeper = [{ t: { address: "d" }, lines: ["└"] }, { t: { address: "c" }, lines: ["", "└"] }];
-  assert.equal(isMetaCoordinator(coordinatorOnlyDeeper, new Set(["c"])), false);
+  assert.equal(isMetaCoordinator(buildTree(all, "t0")), true);
+  assert.equal(isMetaCoordinator(buildTree(all, "t1")), false);
+  const coordinatorOnlyDeeper = [
+    { t: { address: "d", labels: {} }, lines: ["└"] },
+    { t: { address: "c", labels: { "fleet.role": "coordinator" } }, lines: ["", "└"] },
+  ];
+  assert.equal(isMetaCoordinator(coordinatorOnlyDeeper), false);
+  const delegateWithSubDelegate = [
+    { address: "d0", state: "live", parent: null, labels: { "fleet.role": "coordinator" } },
+    { address: "d1", state: "live", parent: "d0", labels: {} },
+    { address: "d2", state: "live", parent: "d1", labels: {} },
+  ];
+  assert.equal(coordinatorAddresses(delegateWithSubDelegate).has("d1"), true);
+  assert.equal(isMetaCoordinator(buildTree(delegateWithSubDelegate, "d0")), false);
   // Reciprocal coordinator fleet.parent cycle breaks deterministically without infinite recursion.
   const coordCycle = [
     { address: "c1", state: "live", parent: null, labels: { "fleet.role": "coordinator", "fleet.parent": "c2" } },

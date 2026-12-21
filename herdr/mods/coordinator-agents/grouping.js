@@ -71,8 +71,9 @@ export function coordinatorAddresses(all) {
   return new Set([...labeled, ...parentOf.values()]);
 }
 
-// A meta-coordinator: an agent whose direct sub-agents, from buildTree, include a coordinator.
-export const isMetaCoordinator = (subs, coordinators) => subs.some((s) => s.lines.length === 1 && coordinators.has(s.t.address));
+// A meta-coordinator: an agent with a direct sub-agent, from buildTree, labeled fleet.role=coordinator.
+// A sub-agent that only has sub-agents of its own does not make one.
+export const isMetaCoordinator = (subs) => subs.some((s) => s.lines.length === 1 && s.t.labels?.["fleet.role"] === "coordinator");
 
 export function buildTree(all, rootAddr, lead = [], context = null) {
   let ctx = context;

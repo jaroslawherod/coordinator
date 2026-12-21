@@ -436,17 +436,17 @@ export default class Agents extends View {
 
     const names = this.names(every);
     const { ownedBy, rest: unownedTabs } = collapsed ? { ownedBy: new Map(), rest: [] } : splitTabs(otherTabs(), pinned);
-    const tabsOf = (a) => {
+    const tabsOf = (a, layout = {}) => {
       const tabs = ownedBy.get(a.address);
       const toggle = (_e, cx) => {
         this.tabsOpen.has(a.address) ? this.tabsOpen.delete(a.address) : this.tabsOpen.add(a.address);
         cx.notify();
       };
-      return tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle) : [];
+      return tabs ? tabsSection(t, tabs, this.tabsOpen.has(a.address), toggle, layout) : [];
     };
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
-      if (isMetaCoordinator(subs, this.coordinators)) return [metaCard(a, i, subs)];
+      if (isMetaCoordinator(subs)) return [metaCard(a, i, subs)];
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
       const unfolded = foldTree(subs, (address) => this.nestedOpen.has(address));
@@ -466,7 +466,7 @@ export default class Agents extends View {
         ...foldTree(subs, (address) => this.nestedOpen.has(address)).map((s) => (s.lines.length === 1
           ? this.cardRow(t, s, shown, names)
           : this.subRow(t, { ...s, lines: s.lines.slice(1) }, shown, names, { indent: CARD_TREE_INDENT, onBg: t.selected }))),
-        ...tabsOf(a),
+        ...tabsOf(a, { nameAt: CARD_NAME_INDENT }),
       ];
       return v_flex()
         .id(`card-${a.address}`)

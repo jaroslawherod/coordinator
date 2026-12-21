@@ -24,12 +24,14 @@ CODEX_WORKING_SCREEN = "› Read /home/user/work/repo/.scratch/BRIEF.md and do w
 ACCOUNT_DIALOG_SCREEN = """  This session belongs to another account
 
   Started as    first@example.com
-  Logged in as  second@example.com
+  Logged in as  second@example.com (Second Person)
 
   \u276f Exit Claude Code
     Change login
-    Copy to second@example.com and continue
+    Copy to second@example.com (Second Person) and continue
+    Continue, and don't ask again for first@example.com \u2192 second@example.com (Second Person)
 
 
   enter to confirm \u00b7 esc to exit
+[hc] only its screen: it is blocked; history is not scrolled in this state
 """

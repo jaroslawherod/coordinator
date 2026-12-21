@@ -64,12 +64,13 @@ import fleet  # noqa: E402
 import slot_queue  # noqa: E402
 from background_tasks import is_working  # noqa: E402
 from fleet import CheckError  # noqa: E402
+from restart_screen import prompt_box_content  # noqa: E402
 from slot_queue import record  # noqa: E402
 
 SECONDS_TO_WAIT_FOR_A_SEND = 120
 SECONDS_FOR_A_DIALOG_TO_OPEN = 2
 ACCOUNT_DIALOG_TITLE = "This session belongs to another account"
-ACCOUNT_DIALOG_FOOTER = "enter to confirm"
+LINES_A_DIALOG_CAN_FILL = 30
 
 
 def described(member: dict) -> str:
@@ -79,12 +80,14 @@ def described(member: dict) -> str:
 
 
 def shows_account_dialog(screen: str) -> bool:
-    """The account dialog is open: its title is on screen and its footer is at the bottom.
+    """A line near the bottom starts with the account dialog's title, and there is no prompt box.
 
-    A transcript that only quotes the dialog has the prompt box below the quote.
+    The dialog replaces the prompt box, so a transcript that quotes the title above the box is not the dialog.
+    The options and footer are worded differently across Claude Code versions.
     """
-    lines = [line.strip() for line in screen.splitlines() if line.strip() and not line.startswith("[hc]")]
-    return ACCOUNT_DIALOG_TITLE in lines and any(ACCOUNT_DIALOG_FOOTER in line for line in lines[-2:])
+    bottom = [line.strip() for line in screen.splitlines() if line.strip()][-LINES_A_DIALOG_CAN_FILL:]
+    titled = any(line.startswith(ACCOUNT_DIALOG_TITLE) for line in bottom)
+    return titled and prompt_box_content(screen) is None
 
 
 def account_dialog_in(to: dict) -> str:

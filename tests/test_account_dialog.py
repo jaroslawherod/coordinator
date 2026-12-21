@@ -50,6 +50,15 @@ esac
         delivered = send(quoted, quoted)
         self.assertEqual(delivered.returncode, 0, delivered.stdout + delivered.stderr)
 
+        notice = ("This session belongs to another account, so nothing was sent. Send a message to choose which "
+                  f"account to use.\n{rule}\n\u276f \n{rule}\n")
+        sent_past_notice = send(notice, notice)
+        self.assertEqual(sent_past_notice.returncode, 0, sent_past_notice.stdout + sent_past_notice.stderr)
+
+        self.sb.write_stub("hc", 'case "$1" in read) exit 1 ;; send) echo \'{"ok":true}\' ;; esac\n')
+        unreadable = send("", "")
+        self.assertEqual(unreadable.returncode, 0, unreadable.stdout + unreadable.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

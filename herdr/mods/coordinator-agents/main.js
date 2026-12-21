@@ -15,11 +15,9 @@ import { agentMenu, sortMenu, sortOf } from "./menus.js";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, terminals, panes, focused, spaces, machines, run, hc, theme, settings, shared, setShared, setAgentOrder, openOverlay, props, window, layout } from "herdr";
 
-// What the inbox plugin reports on a session's terminal: why the agent stopped,
-// then the Asks, Finds and PRs counts. The colors are the inbox's own, for dark
-// and light appearances.
+// What the inbox plugin reports on a session's terminal: the Asks, Finds and PRs
+// counts. The colors are the inbox's own, for dark and light appearances.
 const INBOX_COUNTS = [
-  ["inbox.stop", "#ffa3b0", "#a5293d"],
   ["inbox.needs-you", "#ffc107", "#745417"],
   ["inbox.findings", "#cab0ff", "#7b00e8"],
   ["inbox.prs", "#8cc8c0", "#006363"],
@@ -60,6 +58,9 @@ const needsUser = (status, labels) =>
   Boolean(labels?.["inbox.needs-you"] || labels?.["inbox.stop"]) || status === "blocked" || status === "error" || status === "done";
 // How a row shows that it waits on the user: its name turns `foreground`, as the row on screen does,
 // and a blocked agent's status is a hollow ring in WAITING_RING instead of a filled dot.
+// Why the inbox plugin says a session stopped, such as "! API error: resume".
+const STOP_LABEL = "inbox.stop";
+const STOP_ICON = "mods/coordinator-agents/circle-alert.svg";
 const nameColor = (t, { on, waiting }) => (on || waiting ? t.foreground : t.muted);
 const WAITING_RING = (t) => t.dim;
 const mostUrgent = (statuses) => statuses.reduce((top, s) => ((RANK[s] ?? 0) > (RANK[top] ?? 0) ? s : top));
@@ -343,7 +344,7 @@ export default class Agents extends View {
       .child(this.nameCell(t, k.address, subRowName(k, namesByAddress), nameColor(t, { on, waiting: this.kidWaiting(k) }), {
         program: k.program, suffix: s.open ? null : this.countBadge(t, s.kids),
       }))
-      .child(this.status(t, { status: this.kidShownStatus(s) }));
+      .child(this.status(t, { status: this.kidShownStatus(s), address: k.address }));
   }
 
   // A meta-coordinator's direct sub-agent, as a 34px row in its card whose name lines up with the
@@ -377,7 +378,7 @@ export default class Agents extends View {
         cx.notify();
       })
       .child(this.nameCell(t, k.address, subRowName(k, namesByAddress), nameColor(t, { on, waiting: this.kidWaiting(k) }), { program: k.program, suffix }))
-      .child(this.status(t, { status: this.kidShownStatus(s) }));
+      .child(this.status(t, { status: this.kidShownStatus(s), address: k.address }));
   }
 
   // How many sub-agents a folded row holds, in an outline so it doesn't read as an inbox count.
@@ -395,7 +396,12 @@ export default class Agents extends View {
     return subWorking ? "working" : a.status;
   }
 
+  // With `a.address`, a stop the inbox plugin reports for that agent takes the mark's place.
   status(t, a) {
+    const stop = a.address ? this.labelsOf.get(a.address)?.[STOP_LABEL] : null;
+    // The circle already reads "!", so its tooltip drops the label's leading "! ".
+    if (stop) return h_flex().id(`stop-${a.address}`).w(13).flex_none().justify_center().tooltip(stop.replace(/^!\s*/, ""))
+      .child(svg(STOP_ICON).size(12).text_color(WAITING_RING(t)));
     const dot = () => div().size(7).mx(3).flex_none().rounded(4);
     // Working: a dot that fades in and out. A slow fade stays smooth at the app's ~30 fps animation rate; a spinner shows every frame step.
     if (a.status === "working") return dot().bg(t.working).loop("opacity", { from: 0.25, to: 1, period: 1700 });
@@ -548,7 +554,7 @@ export default class Agents extends View {
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(t.muted).child(String(i + 1)))
-          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, { status: this.shownStatus(all, a) })));
+          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, { status: this.shownStatus(all, a), address: a.address })));
       }
       const isPinned = a.pinned;
       const isMeta = Boolean(meta);
@@ -593,7 +599,7 @@ export default class Agents extends View {
         .child(v_flex().flex_1().min_w(0).justify_center()
           .child(h_flex().min_w(0).child(this.nameCell(t, a.address, names.get(a.address), nameColor(t, { on: a.address === viewed, waiting }), { program: a.program, semibold: isMeta })))
           .when(Boolean(machine), el => el.child(div().mt(-3).text_size(9.5).text_color(t.dim).truncate().child(machine))))
-        .child(this.status(t, { status: meta?.status ?? this.shownStatus(all, a) }));
+        .child(this.status(t, { status: meta?.status ?? this.shownStatus(all, a), address: a.address }));
     };
 
     // Groups in list order: spaces (grouped) or priority sections. Agents of a

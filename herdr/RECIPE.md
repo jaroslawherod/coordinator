@@ -66,15 +66,14 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 
 A meta-coordinator is a top-level agent with a direct sub-agent labeled `fleet.role=coordinator`. It and its direct sub-agents share a card.
 
-- The card is `chrome` moved 3.5% toward `foreground`, borderless, with 10px corners and 2px padding and margins.
+- The card is `chrome` moved 3.5% toward `foreground`, borderless, 10px corners, 2px padding and margins.
 - The meta's row is 40px, with a 20px tile and a semibold name.
-- Each direct sub-agent is an icon-free 34px row, its name in line with the meta's. Their sub-agents are tree rows.
+- Each direct sub-agent is an icon-free 34px row, its name under the meta's. Their sub-agents are tree rows.
 
-The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 150px wide together, with a `dim` "·" between parts. In order they are why the agent stopped, then the Asks, Finds and PRs counts. Each part shows its label's text in its own color.
+The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 150px wide together, with a `dim` "·" between parts. In order they are the Asks, Finds and PRs counts. Each part shows its label's text in its own color.
 
 | Part | Dark appearance | Light appearance |
 | --- | --- | --- |
-| Why the agent stopped | `#ffa3b0` | `#a5293d` |
 | Asks | `#ffc107` | `#745417` |
 | Finds | `#cab0ff` | `#7b00e8` |
 | PRs | `#8cc8c0` | `#006363` |
@@ -85,6 +84,7 @@ The status sits at the right end of each row.
 - Blocked is a 7px hollow `dim` ring, 1.5px wide. The name turns `foreground`, as for anything waiting on the person.
 - Done is a 7px dot in `done`.
 - Idle is an empty space of the same width, so rows stay aligned.
+- `inbox.stop` replaces any status with a 12px `dim` circle-alert, its tooltip the label minus "! ".
 
 Sub-agents sit under their parent, one 26px row each.
 
@@ -97,7 +97,7 @@ Sub-agents sit under their parent, one 26px row each.
 
 Tabs with no agent in them, such as a shell, have no agent row. They show in two places.
 
-- Under a pinned agent, after its sub-agents, a 26px row reads "n tabs" with a 14px chevron, folded at first. Opened, it lists that space's tabs one level deeper, each with its program's 14px icon in one color, or a terminal icon for a shell, and its name in `muted`. A space with several pinned agents shows its tabs under the first. In a meta's card it has no tree lines and starts where names do.
+- Under a pinned agent, after its sub-agents, a 26px row reads "n tabs" with a 14px chevron, folded at first. Opened, it lists that space's tabs one level deeper, each with its program's 14px icon in one color, or a terminal icon for a shell, and its name in `muted`. A space with several pinned agents shows its tabs under the first. In a meta's card it has no tree lines and starts at the names.
 - Tabs of a space with no pinned agent go in one "Other tabs" group at the bottom, folded at first. Each row is 32px and shows its space's name at the right in 9.5px `dim` text.
 - A tab's name is the tab's name if someone named it, otherwise its program and folder, such as "zsh · Code". Two tabs in one space that read the same get " #" and their position added.
 
@@ -148,7 +148,7 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - While dragging, the row being moved drops to 50% opacity. A 2px `accent` line marks where it will land, above or below the row under the pointer.
 - Releasing over another pinned row moves the agent there. The order is saved and survives a restart. A newly pinned agent goes last, and a pinned agent that isn't running keeps its place.
 - Hovering a row that has sub-agents shows a tile with a chevron in place of the lead icon. The chevron points down when open and right when folded. Clicking the chevron folds or opens the sub-agents.
-- In a card, a folded sub-agent's count badge opens it. Once open, a chevron shown on hover folds it.
+- In a card, a folded sub-agent's count badge opens it. Open, a chevron shown on hover folds it.
 - A folded meta's card holds only its row, showing the most urgent state among it and its direct sub-agents.
 - Option-clicking either kind of chevron folds or opens every row of that kind, to match the one clicked.
 - Opened nested agents stay open after a restart, kept by terminal. A folded one holding the agent on screen is drawn as on screen.

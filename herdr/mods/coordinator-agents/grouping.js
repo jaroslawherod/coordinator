@@ -257,5 +257,5 @@ export function buildJumpRowElement(r, i, {
       : spaceTile(t, { id: a.space, name: a.space_name, color }))
     .child(view.nameCell(t, address, name, nameColor))
     .when(Boolean(hint), (el) => el.child(div().flex_shrink(0).text_size(10).text_color(t.dim).child(hint)))
-    .child(view.status(t, { status }));
+    .child(view.status(t, { status, address }));
 }

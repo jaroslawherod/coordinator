@@ -56,11 +56,11 @@ const kidStatus = (k, listed) => {
 // errored agent, or a finished turn. Findings and PRs don't count.
 const needsUser = (status, labels) =>
   Boolean(labels?.["inbox.needs-you"] || labels?.["inbox.stop"]) || status === "blocked" || status === "error" || status === "done";
-// How a row shows that it waits on the user: its name turns `foreground`, as the row on screen does,
-// and a blocked agent's status is a hollow ring in WAITING_RING instead of a filled dot.
 // Why the inbox plugin says a session stopped, such as "! API error: resume".
 const STOP_LABEL = "inbox.stop";
 const STOP_ICON = "mods/coordinator-agents/circle-alert.svg";
+// How a row shows that it waits on the user: its name turns `foreground`, as the row on screen does,
+// and a blocked agent's status is a hollow ring in WAITING_RING instead of a filled dot.
 const nameColor = (t, { on, waiting }) => (on || waiting ? t.foreground : t.muted);
 const WAITING_RING = (t) => t.dim;
 const mostUrgent = (statuses) => statuses.reduce((top, s) => ((RANK[s] ?? 0) > (RANK[top] ?? 0) ? s : top));

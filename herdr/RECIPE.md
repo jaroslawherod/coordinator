@@ -57,8 +57,8 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 - Pinned agents come first, under "Pinned". The rest follow in one group per space, or in Priority sections.
 - The Priority sections are "Needs you" in `blocked`, "Done" in `done`, "Working" in `working` and "Idle" in `dim`. Each shows its count.
 - Group headers are 30px with 11px medium text.
-- Each agent is a 34px row with 8px corners and 14px text. It shows the agent's 18px letter tile, the name, the inbox counts, the machine for a remote agent, and the status.
-- An agent whose program isn't Claude Code shows the program's name after its own, in 11.5px `dim` text. Sub-agent rows do too.
+- Each agent is a 34px row with 8px corners and 14px text. It shows an 18px letter tile, the name, the inbox counts, the machine for a remote agent, and the status.
+- An agent not running Claude Code shows the program's name after its own, in 11.5px `dim` text. Sub-agent rows do too.
 - The agent's tile has the space tile's shape and gradient, filled with the agent's own color. Its letter is the first letter of the agent's space's name.
 - The name is the tab's name if someone named it, otherwise the agent's own title. An automatic tab number shows as the program's name, unless two rows in one space would then read the same.
 - An agent on another machine shows that machine's name under its own name, in 9.5px `dim` text.
@@ -66,9 +66,9 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 
 A meta-coordinator is a top-level agent with a coordinator among its direct sub-agents. It and they share one card.
 
-- The card is `raised`, with a 1px `border`, 10px corners and 2px padding.
+- The card is `chrome` moved 3.5% toward `foreground`, borderless, with 10px corners and 2px padding and margins.
 - The meta's row is 40px, with a 20px tile and its name in semibold.
-- Each direct sub-agent is a 34px row with no icon, its name lined up with the meta's. Their own sub-agents are tree rows inside the card.
+- Each direct sub-agent is a 34px row with no icon, its name lined up with the meta's. Their sub-agents are tree rows in the card.
 
 The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 150px wide together, with a `dim` "·" between parts. In order they are why the agent stopped, then the Asks, Finds and PRs counts. Each part shows its label's text in its own color.
 
@@ -82,7 +82,7 @@ The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 
 The status sits at the right end of each row.
 
 - Working is a 7px dot in `working` whose opacity fades between 25% and 100% every 1.7 seconds. An idle or done agent shows it too while any of its sub-agents, at any depth, is working.
-- Blocked is a 7px hollow ring, 1.5px wide, in `dim`. The agent's name turns `foreground`, as it does whenever something waits on the person.
+- Blocked is a 7px hollow ring, 1.5px wide, in `dim`. The agent's name turns `foreground`, which marks anything waiting on the person.
 - Done is a 7px dot in `done`.
 - Idle is an empty space of the same width, so rows stay aligned.
 
@@ -90,7 +90,7 @@ Sub-agents sit under their parent, one 26px row each.
 
 - Tree lines are 1.5px in `input`. Rows start 10px in, with a 20px column per depth. Each guide runs unbroken under the parent's icon center and ends at its last sub-agent, which turns off it with a rounded corner. Other rows branch off with a straight arm.
 - A nested agent with sub-agents of its own shows a 10px `dim` chevron in place of its arm. It starts folded, and clicking the chevron opens or folds it. Folded, it shows its sub-agent count in an outlined 10.5px `dim` badge, and the working dot when a hidden agent works, never a hidden blocked one.
-- Each row shows the name in 13.5px text, 5px after its arm, then the inbox counts and the status. It has no icon.
+- Each row has no icon. It shows the name in 13.5px text 5px after its arm, the inbox counts and the status.
 - A coordinator is a terminal labeled `fleet.role=coordinator`, or one with sub-agents of its own.
 - A blocked sub-agent shows the same ring. Its questions go to its coordinator; the parent takes its Priority rank. After a restart, `fleet.parent` and `fleet.domain` regroup live delegates under the new coordinator.
 - The sub-agent on screen is drawn in `foreground` on the `raised` background. The others are `muted`.

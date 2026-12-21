@@ -2,7 +2,7 @@
 // Opened with mod.open (Cmd-K), it's the agent jumper: the top-level agents, in the list's order.
 
 import { View, div, svg } from "gpui-kit";
-import { spaceTile } from "./tile.js";
+import { mix, spaceTile } from "./tile.js";
 import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { GUIDE_CENTER, OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
@@ -65,7 +65,10 @@ const WAITING_RING = (t) => t.dim;
 const mostUrgent = (statuses) => statuses.reduce((top, s) => ((RANK[s] ?? 0) > (RANK[top] ?? 0) ? s : top));
 // A meta-coordinator's card: its sub-agents' names start where the meta's does, after its 5px inset,
 // 20px tile and 8px gap, and their delegates' tree guides run under the start of those names.
-const CARD_NAME_INDENT = 5 + 20 + 8;
+const META_ROW_PAD = 6;
+const CARD_NAME_INDENT = META_ROW_PAD + 20 + 8;
+// How far a card's background moves from the sidebar's `chrome` toward `foreground`.
+const CARD_TINT = 0.035;
 const CARD_TREE_INDENT = CARD_NAME_INDENT + 4 - GUIDE_CENTER;
 // The space between a tree row's arm and its name.
 const NAME_AFTER_ARM = 5;
@@ -451,7 +454,7 @@ export default class Agents extends View {
       return [r, ...shownSubs.map((s) => this.subRow(t, s, shown, names)), ...tabsOf(a)];
     };
 
-    // A meta-coordinator and its direct sub-agents in one raised card, the meta as its top row.
+    // A meta-coordinator and its direct sub-agents in one tinted card, the meta as its top row.
     // Folded, the card holds only the meta row, which takes the most urgent state among it and them.
     const metaCard = (a, i, subs) => {
       const isFolded = this.folded.has(a.address);
@@ -468,15 +471,12 @@ export default class Agents extends View {
       return v_flex()
         .id(`card-${a.address}`)
         .flex_none()
-        .mt(4)
-        .mb(8)
+        .my(2)
         .mx(-1)
         .p(2)
         .rounded(10)
-        .border(1)
-        .border_color(t.border)
-        .bg(t.raised)
-        .when(a.pinned, (el) => pinnedDrag(el, a))
+        .bg(mix(t.chrome, t.foreground, CARD_TINT))
+        .when(a.pinned, (el) => dropTarget(el, a))
         .child(row(a, i, subs, { status, waiting }))
         .children(inside);
     };
@@ -503,18 +503,13 @@ export default class Agents extends View {
       setShared(PIN_ORDER, [...order, ...offline]);
     };
 
-    // A pinned row, or a pinned meta's card, can be dragged to a new place among the pinned agents.
-    const pinnedDrag = (el, a) => el
+    // Where a dragged pinned agent can land: a pinned row, or a pinned meta's whole card.
+    const dropTarget = (el, a) => el
       .when(dragging && this.dragOver !== a.address && this.dragged === a.address, (el) => el.opacity(0.5))
       .when(dragging && this.dragOver === a.address && this.dragged !== a.address, (el) => el.relative().child(
         div().absolute().left(0).right(0).h(2).bg(t.accent)
           .when(pinnedIndex(this.dragged) < pinnedIndex(a.address), (line) => line.bottom(0))
           .when(pinnedIndex(this.dragged) > pinnedIndex(a.address), (line) => line.top(0))))
-      .on_mouse_down("left", (e) => {
-        const onFoldTile = this.pressOnFoldTile;
-        this.pressOnFoldTile = false;
-        this.press = onFoldTile ? null : { address: a.address, y: e.position.y };
-      })
       .on_mouse_move((e, cx) => {
         const movedFarEnough = this.press && Math.abs(e.position.y - this.press.y) >= DRAG_START_DISTANCE;
         if (!this.dragged && movedFarEnough) this.dragged = this.press.address;
@@ -531,6 +526,12 @@ export default class Agents extends View {
         if (from && from !== a.address) movePinned(from, a.address);
         cx.notify();
       });
+    // A press on a pinned agent's own row, then a move, drags it. A press on a sub-agent's row in its card does not.
+    const dragStart = (el, a) => el.on_mouse_down("left", (e) => {
+      const onFoldTile = this.pressOnFoldTile;
+      this.pressOnFoldTile = false;
+      this.press = onFoldTile ? null : { address: a.address, y: e.position.y };
+    });
 
     // `meta`: the agent heads a meta-coordinator's card, with the status and waiting state the card gives it.
     const row = (a, i, subs = [], meta = null) => {
@@ -560,7 +561,7 @@ export default class Agents extends View {
       const lead = this.rowTile(t, { letter: a.space_name, color: this.colorOf.get(a.address), caret, meta: isMeta });
       return h_flex()
         .id(`ag-${a.address}`)
-        .pl(isMeta ? 5 : 8)
+        .pl(isMeta ? META_ROW_PAD : 8)
         .pr(8)
         .h(isMeta ? 40 : 34)
         .flex_none()
@@ -580,7 +581,7 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .when(isPinned && !isMeta, (el) => pinnedDrag(el, a))
+        .when(isPinned, (el) => dragStart(isMeta ? el : dropTarget(el, a), a))
         .on_mouse_down("right", (_e, cx) => {
           cx.stop_propagation();
           openOverlay({ mod: "coordinator-agents", kind: "popup", at: "pointer", width: 168, height: 235, props: { agentMenu: a.address } });

@@ -7,7 +7,7 @@ import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { GUIDE_CENTER, OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
-import { buildTree, coordinatorAddresses, foldTree, isMetaCoordinator, subRowName } from "./grouping.js";
+import { buildTree, foldTree, isMetaCoordinator, subRowName } from "./grouping.js";
 import { initJumper, jumpRowsFor, jumpTo, renderJumper } from "./jumper.js";
 import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { RETRY_MS, tabRequestRetryDue, tabRequestSteps } from "./tab-requests.js";
@@ -421,7 +421,6 @@ export default class Agents extends View {
     this.applyTabRequests(all);
     this.colorOf = this.ensureColors(every);
     this.labelsOf = new Map(all.map((x) => [x.address, x.labels ?? {}]));
-    this.coordinators = coordinatorAddresses(all);
     const shown = focused()?.agent;
     // The agent on screen keeps its row marked while a mod pane beside it, such as the inbox, holds the keyboard.
     const focusedAgent = every.find((a) => a.focused);

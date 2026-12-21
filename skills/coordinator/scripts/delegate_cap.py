@@ -41,8 +41,13 @@ no slot and leaves the line unchanged, though a refusal still joins it.
 Each run is logged to <state_dir>/cap-checks.jsonl, deciding and logging
 under a lock so that two checks at once decide in turn.
 
+--send reads the delegate's screen before and after sending, because Claude
+Code's "This session belongs to another account" dialog opens on the first
+message a session gets after the login changed, and `hc send` still succeeds.
+
 Exit status: 0 allowed, 1 refused, 2 the check could not run. With --send,
-an allowed message that `hc send` then fails to deliver exits with 2.
+an allowed message that `hc send` fails to deliver, or that meets the account
+dialog, exits with 2.
 """
 
 from __future__ import annotations
@@ -62,6 +67,9 @@ from fleet import CheckError  # noqa: E402
 from slot_queue import record  # noqa: E402
 
 SECONDS_TO_WAIT_FOR_A_SEND = 120
+SECONDS_FOR_A_DIALOG_TO_OPEN = 2
+ACCOUNT_DIALOG_TITLE = "This session belongs to another account"
+ACCOUNT_DIALOG_FOOTER = "enter to confirm"
 
 
 def described(member: dict) -> str:
@@ -70,15 +78,43 @@ def described(member: dict) -> str:
     return f"{agent.get('name') or '(unnamed)'} {agent['address']} [{member['task']}]  ({placed_by})"
 
 
+def shows_account_dialog(screen: str) -> bool:
+    """The account dialog is open: its title is on screen and its footer is at the bottom.
+
+    A transcript that only quotes the dialog has the prompt box below the quote.
+    """
+    lines = [line.strip() for line in screen.splitlines() if line.strip() and not line.startswith("[hc]")]
+    return ACCOUNT_DIALOG_TITLE in lines and any(ACCOUNT_DIALOG_FOOTER in line for line in lines[-2:])
+
+
+def account_dialog_in(to: dict) -> str:
+    """Where the account dialog is open and how the user answers it, or "" when it is not."""
+    if not shows_account_dialog(fleet.read_screen(to["address"], 0)):
+        return ""
+    return (f"{to.get('name') or to['address']} (terminal {to['address']}) shows Claude Code's "
+            f'"{ACCOUNT_DIALOG_TITLE}" dialog. The user answers it in that tab: pick an option with the arrow keys '
+            "and press enter. No keys were pressed for you")
+
+
 def sent(to: dict, text: str, entry: dict) -> int:
-    """Send the allowed message, print what hc printed, and log whether it arrived."""
-    printed, failure = fleet.send(to["address"], text, SECONDS_TO_WAIT_FOR_A_SEND)
-    if printed:
-        print(printed)
+    """Send the allowed message unless the account dialog is open, print what hc printed, and log whether it arrived."""
+    dialog = account_dialog_in(to)
+    if dialog:
+        failure = f"NOT SENT, {dialog}"
+    else:
+        printed, send_failure = fleet.send(to["address"], text, SECONDS_TO_WAIT_FOR_A_SEND)
+        if printed:
+            print(printed)
+        failure = f"NOT SENT, {send_failure}" if send_failure else ""
+        if not failure:
+            time.sleep(SECONDS_FOR_A_DIALOG_TO_OPEN)
+            opened = account_dialog_in(to)
+            failure = (f"NOT DELIVERED, the message waits behind a dialog. {opened}. Check the tab after it is "
+                       "answered, before sending again") if opened else ""
     record(dict(coordinator=entry["coordinator"], to=entry["to"], delegate=entry.get("delegate"), decision="sent",
                 sent=not failure))
     if failure:
-        print(f"delegate_cap: NOT SENT, {failure}", file=sys.stderr)
+        print(f"delegate_cap: {failure}", file=sys.stderr)
         return 2
     return 0
 

@@ -38,8 +38,9 @@ and do not run the cap check until `slot free`. The holders line is for
 reading. Only the user or the meta-coordinator reorders the line or asks
 another domain to stop a delegate. After an allowed step, run the check for the next queued
 step at once. When you drop the last queued step, run `<scripts>/slot_queue.py --leave`. Exit 2 means the check could
-not run, or with `--send` that the message was allowed and `hc send` did
-not deliver it: the output says NOT SENT and why. Fix what it prints, such
+not run, or with `--send` that the message was allowed and did not arrive.
+The output says NOT SENT, or NOT DELIVERED when the message waits behind a
+dialog, and why. Fix what it prints, such
 as a notes file with no `## Open` section, and run it again. When the
 delegate's terminal is blocked on a dialog, the dialog is the user's: name
 the tab and do not send again.

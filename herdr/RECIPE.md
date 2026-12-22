@@ -91,7 +91,6 @@ Sub-agents sit under their parent, one 26px row each.
 - Tree lines are 1.5px in `input`. Rows start 10px in, with a 20px column per depth. Each guide runs unbroken under the parent's icon center and ends at its last sub-agent, which turns off it with a rounded corner. Other rows branch off with a straight arm.
 - A nested agent with sub-agents of its own shows a 10px `dim` chevron in place of its arm. It starts folded, and clicking the chevron opens or folds it. Folded, it shows its sub-agent count in an outlined 10.5px `dim` badge, and the working dot when a hidden agent works, never a hidden blocked one.
 - Each row shows, with no icon, its 13.5px name 5px after its arm, the inbox counts and the status.
-- A coordinator is a terminal labeled `fleet.role=coordinator`, or one with sub-agents of its own.
 - A blocked sub-agent shows the same ring, and its parent takes its Priority rank. A delegate's question shows none. After a restart, `fleet.parent` and `fleet.domain` regroup live delegates under the new coordinator.
 - The sub-agent on screen is drawn in `foreground` on the `raised` background. The others are `muted`.
 
@@ -117,7 +116,7 @@ Cmd-K opens a popup near the top of the window. It is 560px wide and at most 80%
 
 - It has the `popover` background and 18px padding. At the top is "Go to an agent" in 15px semibold, with an "Esc" key label at the right in 11px `dim`.
 - Under it is a 36px search field with 9px corners and a 1px `accent` border on `background`. It has a 15px search icon and the placeholder "Go to an agent…".
-- Rows are 30px with 8px corners, showing tile, name, inbox counts, remote machine and status. Blocked or searched children show indented under their parent, with the program's 13px icon, and focus or peek on select.
+- Rows are 30px with 8px corners, showing tile, name, inbox counts, remote machine and status. Blocked or searched children show indented under their parent after a "└", with no icon, and focus or peek on select. Program names and status marks follow the list, a sub-agent's as its folded row shows them.
 - The selected row has the `hover` background. The agent on screen has `selected` when it isn't the selected row.
 - The list is at most 360px tall and scrolls past that.
 - With nothing to show, it says "No agent matches." or "No agents yet."

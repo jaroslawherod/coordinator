@@ -80,10 +80,10 @@ The inbox counts follow the name with an 8px gap. They are 11.5px text, at most 
 
 The status sits at the right end of each row.
 
-- Working is a 7px dot in `working` whose opacity fades between 25% and 100% every 1.7 seconds. An idle or done agent shows it too while any of its sub-agents, at any depth, is working.
-- Blocked is a 7px hollow `dim` ring, 1.5px wide. The name turns `foreground`, as for anything waiting on the person.
+- Working is a 7px dot in `working` whose opacity fades between 25% and 100% every 1.7 seconds. An idle or done agent without a ring shows it while a sub-agent at any depth works.
+- Blocked is a 7px hollow `dim` ring, 1.5px wide, its name `foreground`, as for anything waiting on the person. A resting top-level agent or coordinator with a question has the same ring and rank.
 - Done is a 7px dot in `done`.
-- Idle is an empty space of the same width, so rows stay aligned.
+- Idle is empty space of the same width.
 - `inbox.stop` replaces any status with a 12px `dim` circle-alert, its tooltip the label minus "! ".
 
 Sub-agents sit under their parent, one 26px row each.
@@ -92,7 +92,7 @@ Sub-agents sit under their parent, one 26px row each.
 - A nested agent with sub-agents of its own shows a 10px `dim` chevron in place of its arm. It starts folded, and clicking the chevron opens or folds it. Folded, it shows its sub-agent count in an outlined 10.5px `dim` badge, and the working dot when a hidden agent works, never a hidden blocked one.
 - Each row shows, with no icon, its 13.5px name 5px after its arm, the inbox counts and the status.
 - A coordinator is a terminal labeled `fleet.role=coordinator`, or one with sub-agents of its own.
-- A blocked sub-agent shows the same ring. Its questions go to its coordinator; the parent takes its Priority rank. After a restart, `fleet.parent` and `fleet.domain` regroup live delegates under the new coordinator.
+- A blocked sub-agent shows the same ring, and its parent takes its Priority rank. A delegate's question shows none. After a restart, `fleet.parent` and `fleet.domain` regroup live delegates under the new coordinator.
 - The sub-agent on screen is drawn in `foreground` on the `raised` background. The others are `muted`.
 
 Tabs with no agent in them, such as a shell, have no agent row. They show in two places.
@@ -143,19 +143,19 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - The + opens a 220px popup with "In space", one row per space on this computer (up to 8, the shown space checked), and "Start", one row per installed agent program. Clicking a program starts it in a new tab of the checked space, in that space's folder, and shows it. A click outside closes the popup. The + is there with no agents too, and on the rail it is not shown.
 - Clicking a tab's row focuses its pane.
 - Clicking an agent's row focuses its pane. Clicking a sub-agent focuses its pane, or peeks at it when it has no pane.
-- Pin to the top moves the agent to the Pinned group, and Unpin moves it back. The pin is kept on the terminal, so every Herdr client sees it until the terminal ends.
+- Pin to the top moves the agent and its sub-agents to the Pinned group, out of any parent's card or tree. Unpin moves them back. The pin lasts as long as the terminal, for every client.
 - A pinned row can be dragged. The drag starts once the pointer moves 4 points with the button held.
 - While dragging, the row being moved drops to 50% opacity. A 2px `accent` line marks where it will land, above or below the row under the pointer.
 - Releasing over another pinned row moves the agent there. The order is saved and survives a restart. A newly pinned agent goes last, and a pinned agent that isn't running keeps its place.
 - Hovering a row that has sub-agents shows a tile with a chevron in place of the lead icon. The chevron points down when open and right when folded. Clicking the chevron folds or opens the sub-agents.
 - In a card, a folded sub-agent's count badge opens it. Open, a chevron shown on hover folds it.
-- A folded meta's card holds only its row, showing the most urgent state among it and its direct sub-agents.
+- A folded meta's card is its row, with the most urgent state of it and its direct sub-agents.
 - Option-clicking either kind of chevron folds or opens every row of that kind, to match the one clicked.
-- Opened nested agents stay open after a restart, kept by terminal. A folded one holding the agent on screen is drawn as on screen.
+- Opened nested agents stay open after a restart. A folded one holding the agent on screen is drawn as on screen.
 - Clicking a group header folds the group. A folded header shows its count and a right chevron. A folded space group also shows its most urgent status, unless that is idle.
 - The sort icon opens a 200×140px popup at the pointer with "Sort agents", Priority and Grouped by space. A check marks the current one. Until the person picks one, the list is grouped by space.
 - Priority puts Needs you first, then Done, Working and Idle. An agent with sub-agents takes the place of its most urgent one.
-- Within a Priority section, the agent whose state changed last comes first. Done and idle count as the same state for this.
+- Within a Priority section, the latest state change comes first, counting done as idle.
 - A sub-agent's error counts as blocked. A sub-agent's done counts as idle, because the parent reports the news.
 - Herdr's next and previous agent commands follow the list's order.
 

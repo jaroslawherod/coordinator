@@ -308,3 +308,62 @@ test("onlyWaiting accepts every wording of the still-running message that backgr
   assert.equal(onlyWaiting(waiter("thinking", ["a"])), false);
   assert.equal(onlyWaiting({ ...waiter("1 shell, 1 monitor still running", ["a", "b"]), labels: { "fleet.waiting.a": "fleet_watch.py" } }), false);
 });
+
+const listed = ({ all, top }) => buildJumpRows({
+  all,
+  topAgents: top,
+  namesByAddress: new Map(),
+  listedStatus: new Map(top.map((a) => [a.address, a.status])),
+  agentByAddress: new Map(),
+  filter: "t",
+  kidStatusFn: kidStatus,
+  needsUserFn: needsUser,
+});
+const live = (address, parent, labels = {}, status = "idle") => ({ address, state: "live", parent, status, name: address, labels });
+const coordinator = { "fleet.role": "coordinator" };
+const subCoordinator = { ...coordinator, "fleet.parent": "t0" };
+
+test("a pinned agent leaves its parent's tree with its sub-agents, and never vanishes", () => {
+  const all = [
+    live("t0", null, coordinator),
+    live("t1", null, subCoordinator),
+    live("t2", "t1"),
+    live("t3", "t0", { "herdr.pinned": "1" }),
+  ];
+  const meta = { address: "t0", status: "idle" };
+  const pinned = { address: "t1", status: "idle", pinned: true };
+
+  assert.deepEqual(listed({ all, top: [pinned, meta] }).map((r) => [r.address, r.parentAddress]), [
+    ["t1", null],
+    ["t2", "t1"],
+    ["t0", null],
+    ["t3", "t0"],
+  ]);
+  assert.equal(isMetaCoordinator(buildTree(all, "t0", new Set(["t1"]))), false);
+});
+
+test("a question rings a resting top-level agent or coordinator, never a delegate", () => {
+  const asks = { "inbox.needs-you": "1" };
+  const all = [
+    live("t0", null, asks),
+    live("t1", null, { ...subCoordinator, ...asks }),
+    live("t2", "t0", asks),
+    live("t3", "t0", asks, "blocked"),
+    live("t4", null, asks, "done"),
+    live("t5", null, asks, "working"),
+    live("t6", null),
+    live("t7", "t0", asks),
+  ];
+  const top = ["t0", "t4", "t5", "t6", "t7"].map((address) => ({ address, pinned: address === "t7", status: all.find((t) => t.address === address).status }));
+
+  assert.deepEqual(listed({ all, top }).map((r) => [r.address, r.status]), [
+    ["t0", "blocked"],
+    ["t1", "blocked"],
+    ["t2", "idle"],
+    ["t3", "blocked"],
+    ["t4", "blocked"],
+    ["t5", "working"],
+    ["t6", "idle"],
+    ["t7", "idle"],
+  ]);
+});

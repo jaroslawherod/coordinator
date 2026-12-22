@@ -34,11 +34,10 @@ export function jumpRowsFor(view, all, kidStatus, needsUser) {
   view.listed = new Map(every.map((a) => [a.address, a.status]));
   const agentByAddress = new Map(every.map((a) => [a.address, a]));
   const paneByTerminal = new Map(panes().filter((p) => p.terminal).map((p) => [p.terminal, p.pane]));
-  const { list, nested } = view.ordered(all, false);
-  const top = list.filter((a) => !nested.has(a.address));
+  const { list } = view.ordered(all, false);
   const names = view.names(every);
   return buildJumpRows({
-    all, topAgents: top, namesByAddress: names, listedStatus: view.listed,
+    all, topAgents: list, namesByAddress: names, listedStatus: view.listed,
     agentByAddress, paneByTerminal, filter: view.filter, kidStatusFn: kidStatus, needsUserFn: needsUser,
   });
 }

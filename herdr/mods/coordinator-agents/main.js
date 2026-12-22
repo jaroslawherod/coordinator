@@ -228,10 +228,11 @@ export default class Agents extends View {
   }
 
   // An agent's name with its inbox counts right after it.
-  // With `program`, a program other than the default one follows the name, in `dim`.
+  // With `program`, a program other than the default one follows the name, in `dim`, unless it is the name.
   nameCell(t, address, name, color, { suffix = null, semibold = false, program = null } = {}) {
     const inbox = this.inboxLine(t, address);
-    const programName = program && program.key !== DEFAULT_PROGRAM_KEY ? program.name : null;
+    const saysProgram = program && program.key !== DEFAULT_PROGRAM_KEY && program.name !== name;
+    const programName = saysProgram ? program.name : null;
     return h_flex().flex_1().min_w(0).gap(8).items_center()
       .child(div().flex_shrink(1).min_w(0).truncate().text_color(color).when(semibold, (el) => el.font_semibold()).child(name))
       .when(Boolean(programName), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(programName)))

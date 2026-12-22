@@ -7,7 +7,7 @@ import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { GUIDE_CENTER, OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
-import { buildTree, foldTree, isMetaCoordinator, subRowName } from "./grouping.js";
+import { buildTree, foldTree, isMetaCoordinator, markStatus, pinnedAddresses, subAgentAddresses, subRowName } from "./grouping.js";
 import { initJumper, jumpRowsFor, jumpTo, renderJumper } from "./jumper.js";
 import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { RETRY_MS, tabRequestRetryDue, tabRequestSteps } from "./tab-requests.js";
@@ -174,19 +174,26 @@ export default class Agents extends View {
     return this.changed[a.address]?.at ?? 0;
   }
 
-  rank(a) {
-    return RANK[a.status] ?? 0;
+  mark(a) {
+    return markStatus(a.status, this.labelsOf.get(a.address), this.subAgents.has(a.address));
+  }
+
+  kidMark(k) {
+    return markStatus(kidStatus(k, this.listed), this.labelsOf.get(k.address), true);
   }
 
   // The list's agents in its order, pinned first. A kept sub-agent (one with a
   // pane) is in agents() too: where a tree shows it (`nested`), it gets no row
-  // of its own, unless it's pinned.
+  // of its own. A pinned one has its own row and leaves the tree.
   ordered(all, collapsed) {
     const byPriority = sortOf().id === "priority";
     const every = agentsWithWaitingAsIdle(agents(), all);
-    const nested = new Set(collapsed ? [] : every.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
+    this.labelsOf = new Map(all.map((x) => [x.address, x.labels ?? {}]));
+    this.pinnedOut = pinnedAddresses(every);
+    this.subAgents = subAgentAddresses(all, every);
+    const nested = collapsed ? new Set() : this.subAgents;
     let list = every.filter((a) => a.pinned || !nested.has(a.address));
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
+    const urgency = new Map(list.map((a) => [a.address, Math.max(RANK[this.mark(a)] ?? 0, ...this.tree(all, a.address).map((s) => RANK[this.kidMark(s.t)] ?? 0))]));
     const rankOf = (a) => urgency.get(a.address);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     // Pinned agents keep the order they were dragged into; newly pinned ones go last.
@@ -194,7 +201,7 @@ export default class Agents extends View {
     const place = (a) => (saved.includes(a.address) ? saved.indexOf(a.address) : saved.length);
     const pinned = list.filter((a) => a.pinned).map((a, i) => ({ a, i })).sort((x, y) => place(x.a) - place(y.a) || x.i - y.i).map((x) => x.a);
     const rest = list.filter((a) => !a.pinned);
-    return { list: [...pinned, ...rest], pinned, rest, nested, rankOf };
+    return { list: [...pinned, ...rest], pinned, rest, rankOf };
   }
 
   // Each row's title: a tab someone named or the agent's own title, never an
@@ -290,8 +297,8 @@ export default class Agents extends View {
   }
 
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  tree(all, addr, lead = []) {
-    return buildTree(all, addr, lead);
+  tree(all, addr) {
+    return buildTree(all, addr, this.pinnedOut);
   }
 
   // The letter tile at the front of a top-level row: 20px for a meta-coordinator, 18px for the
@@ -307,7 +314,7 @@ export default class Agents extends View {
 
   // A sub-agent's status: working while it rests and a sub-agent its fold hides works.
   kidShownStatus(s) {
-    const own = kidStatus(s.t, this.listed);
+    const own = this.kidMark(s.t);
     const hiddenWorking = !s.open && s.hidden.some((h) => kidStatus(h, this.listed) === "working");
     return own === "idle" && hiddenWorking ? "working" : own;
   }
@@ -391,9 +398,10 @@ export default class Agents extends View {
 
   // An idle or done agent whose sub-agents, at any depth, are working shows as working.
   shownStatus(all, a) {
-    const isResting = a.status === "idle" || a.status === "done";
+    const own = this.mark(a);
+    const isResting = own === "idle" || own === "done";
     const subWorking = isResting && this.tree(all, a.address).some((s) => kidStatus(s.t, this.listed) === "working");
-    return subWorking ? "working" : a.status;
+    return subWorking ? "working" : own;
   }
 
   // With `a.address`, a stop the inbox plugin reports for that agent takes the mark's place.
@@ -426,7 +434,6 @@ export default class Agents extends View {
     this.migratePins(all);
     this.applyTabRequests(all);
     this.colorOf = this.ensureColors(every);
-    this.labelsOf = new Map(all.map((x) => [x.address, x.labels ?? {}]));
     const shown = focused()?.agent;
     // The agent on screen keeps its row marked while a mod pane beside it, such as the inbox, holds the keyboard.
     const focusedAgent = every.find((a) => a.focused);
@@ -465,7 +472,7 @@ export default class Agents extends View {
       const isFolded = this.folded.has(a.address);
       const direct = subs.filter((s) => s.lines.length === 1).map((s) => s.t);
       const own = this.shownStatus(all, a);
-      const status = isFolded ? mostUrgent([own, ...direct.map((k) => kidStatus(k, this.listed))]) : own;
+      const status = isFolded ? mostUrgent([own, ...direct.map((k) => this.kidMark(k))]) : own;
       const waiting = needsUser(a.status, this.labelsOf.get(a.address)) || (isFolded && (needsUser(status) || direct.some((k) => this.kidWaiting(k))));
       const inside = isFolded ? [] : [
         ...foldTree(subs, (address) => this.nestedOpen.has(address)).map((s) => (s.lines.length === 1
@@ -617,7 +624,7 @@ export default class Agents extends View {
     // A group's header; it folds the group. Folded, it says how many and the most urgent state.
     const header = (g) => {
       const open = !this.folded.has(g.id);
-      const top = g.members.reduce((m, a) => ((RANK[a.status] ?? 0) > (RANK[m] ?? 0) ? a.status : m), null);
+      const top = mostUrgent(g.members.map((a) => this.mark(a)));
       return h_flex()
         .id(g.id)
         .px(8)

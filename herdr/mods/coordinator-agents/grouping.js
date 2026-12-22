@@ -75,11 +75,26 @@ export function coordinatorAddresses(all) {
 // A sub-agent that only has sub-agents of its own does not make one.
 export const isMetaCoordinator = (subs) => subs.some((s) => s.lines.length === 1 && s.t.labels?.["fleet.role"] === "coordinator");
 
-export function buildTree(all, rootAddr, lead = [], context = null) {
+// The status an agent's mark draws. At rest with a question from the inbox, it is a blocked agent's ring.
+// A delegate, a sub-agent not labeled a coordinator, never gets that ring.
+export function markStatus(status, labels, isSubAgent) {
+  const atRest = status === "idle" || status === "done";
+  const mayAsk = !isSubAgent || labels?.["fleet.role"] === "coordinator";
+  const asking = atRest && mayAsk && Boolean(labels?.["inbox.needs-you"]);
+  return asking ? "blocked" : status;
+}
+
+// The pinned agents in agents(). Each has its own row, so no tree shows it.
+export const pinnedAddresses = (agents) => new Set(agents.filter((a) => a.pinned).map((a) => a.address));
+
+// Every sub-agent of the given agents, pinned or not.
+export const subAgentAddresses = (all, agents) => new Set(agents.flatMap((a) => buildTree(all, a.address).map((s) => s.t.address)));
+
+export function buildTree(all, rootAddr, pinned = new Set(), lead = [], context = null) {
   let ctx = context;
   if (!ctx) {
     const { live, parentOf } = resolvedParents(all);
-    ctx = { live, parentOf, visited: new Set([rootAddr]) };
+    ctx = { live, parentOf, visited: new Set([rootAddr, ...pinned]) };
   }
 
   const kids = ctx.live.filter((k) => !ctx.visited.has(k.address) && ctx.parentOf.get(k.address) === rootAddr);
@@ -88,7 +103,7 @@ export function buildTree(all, rootAddr, lead = [], context = null) {
     const nextCtx = { ...ctx, visited: new Set([...ctx.visited, k.address]) };
     return [
       { t: k, lines: [...lead, last ? "└" : "├"] },
-      ...buildTree(all, k.address, [...lead, last ? "" : "│"], nextCtx),
+      ...buildTree(all, k.address, pinned, [...lead, last ? "" : "│"], nextCtx),
     ];
   });
 }
@@ -160,6 +175,8 @@ export function buildJumpRows({
 }) {
   const terminalOf = new Map((all ?? []).map((t) => [t.address, t]));
   const coordinators = coordinatorAddresses(all);
+  const pinned = pinnedAddresses(topAgents ?? []);
+  const subAgents = subAgentAddresses(all, topAgents ?? []);
   const rows = [];
   for (const a of topAgents ?? []) {
     const topTerminal = terminalOf.get(a.address) ?? null;
@@ -175,11 +192,11 @@ export function buildJumpRows({
       hasPane: true,
       parentName: null,
       parentAddress: null,
-      status: a.status,
+      status: markStatus(a.status, topTerminal?.labels, subAgents.has(a.address)),
       blocked: Boolean(needsUserFn(a.status, topTerminal?.labels)),
       lines: [],
     });
-    for (const s of buildTree(all, a.address)) {
+    for (const s of buildTree(all, a.address, pinned)) {
       const k = s.t;
       const paneAgent = agentByAddress.get(k.address) ?? null;
       const childPane = paneByTerminal.get(k.address) ?? paneAgent?.pane ?? null;
@@ -197,7 +214,7 @@ export function buildJumpRows({
         hasPane: Boolean(childPane),
         parentName: topName,
         parentAddress: a.address,
-        status: st,
+        status: markStatus(st, k.labels, true),
         blocked: childBlocked,
         lines: s.lines,
       });

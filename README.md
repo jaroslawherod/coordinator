@@ -110,7 +110,7 @@ The `herdr/` folder holds an optional Herdr layout made for this workflow.
 Its sidebar lists pinned coordinators first, in the order you drag them,
 with each coordinator's delegates under it. The tab bar hides while a
 coordinator's tab shows. Each agent gets a colored tile, and the inbox's
-counts follow its name. The layout works without the coordinator or the
+counts follow its name. A kanban [board](skills/coordinator/board.md) shows each task's phase and what waits on you; you approve a PR or answer a question from it. The layout works without the coordinator or the
 inbox, but the counts need the inbox.
 
 It is listed in Herdr's layout gallery at

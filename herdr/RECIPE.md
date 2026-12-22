@@ -1,12 +1,13 @@
 # Coordinator
 
-A sidebar for running several projects at once through coordinators. A coordinator is an agent that owns one project and starts its own delegates. Pin your coordinators and they stay at the top, each with its delegates nested under it. Counts beside a coordinator's name show how many questions wait on you, so you answer in one place and never chase a delegate. Cmd-K jumps to any agent by name. It works with any Herdr agents, and pairs with the coordinator skill and the inbox plugin.
+A sidebar for running several projects at once through coordinators. A coordinator is an agent that owns one project and starts its own delegates. Pin your coordinators and they stay at the top, each with its delegates nested under it. Counts beside a coordinator's name show how many questions wait on you, so you answer in one place and never chase a delegate. Cmd-K jumps to any agent by name. A kanban board shows each task's phase and what waits on you. It works with any Herdr agents, and pairs with the coordinator skill and the inbox plugin.
 
 - Pinned coordinators stay at the top, in the order you drag them, each with its delegates nested under it.
 - Counts beside a coordinator's name show how many questions wait on you.
 - A delegate's row stays quiet. A stopped one shows a small red dot and nothing more.
 - The tab bar hides while you are in a coordinator's tab, and Cmd-K jumps to any agent by name.
 - Colors come from your theme, and the Spaces list folds away.
+- A board, opened from the top row or the command palette, shows tasks by phase with a "Needs you" strip.
 
 ![Coordinator](preview.png)
 
@@ -26,10 +27,10 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 
 ### Top row
 
-- The row has no Herdr logo or name. Two 26px buttons sit at its right end, each with a 15px icon in `muted`.
-- The first button is search. The second is the sidebar toggle.
+- The row has no Herdr logo or name. Three 26px buttons sit at its right end, each with a 15px icon in `muted`.
+- The first button opens the board, going to it where it is already open. The second is search. The third is the sidebar toggle.
 - On macOS in a window, the row starts 76px from the left to leave room for the window buttons.
-- When a newer version of the layout exists, an 8px dot in `accent` sits left of search, centered in a 26px button like the other two. On the rail it waits until the sidebar is widened. Clicking it opens a 340×206px popup. The popup says which version is out and which one is installed, and shows the line "Update the Coordinator layout from herdr.dev/layouts/petekp/coordinator--herdr" with a Copy button. Copy puts that line on the clipboard and closes the popup.
+- When a newer version of the layout exists, an 8px dot in `accent` sits left of the board button, centered in a 26px button like the others. On the rail it waits until the sidebar is widened. Clicking it opens a 340×206px popup. The popup says which version is out and which one is installed, and shows the line "Update the Coordinator layout from herdr.dev/layouts/petekp/coordinator--herdr" with a Copy button. Copy puts that line on the clipboard and closes the popup.
 
 ### Spaces
 
@@ -135,6 +136,19 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - The text is the color mixed 80% toward black when the color's relative luminance is above 0.3. Otherwise it is mixed 92% toward white.
 - The name and color come from the person's table, keyed by the Mac's host name. Without an entry, the name is Herdr's machine name, or the host name for this computer. Until that host name is known, this computer's tag says "This computer". The color falls back to the theme's `ansi5`, `ansi6` or `ansi2`, picked from the host name. A color that isn't a theme color name or `#rrggbb` falls back the same way.
 
+### The board
+
+The board is a mod pane in a tab of its own, named "Board".
+
+- A header reads "Board" and how long ago the file was written.
+- Under it, "Needs you n" in `blocked` heads a scrolling strip with one chip per waiting card: a marked "?" when there is something to read, the issue number and the reason.
+- Seven columns follow: todo, plan, implement, ci, review, ship and done. Each shows its count, against its limit when the file sets one, and marks "full" or "over". Done shows the newest 8, with "show n older".
+- A card shows the issue, time in the phase, the agent's status and address, the title, a note, the PR with its CI and task counts, a helper count, why it is blocked, and Approve when it asks for review. With cards from several domains, it names the domain.
+- Double-clicking a card or chip goes to its session, or peeks at one with no pane. Right-clicking peeks.
+- Approve opens a confirm dialog. The "?" opens the question popup with the question, its choices as buttons that only fill the field, an answer field, Send, Go to session and Close.
+
+The file, who writes it and what the clicks send are in [board.md](../skills/coordinator/board.md).
+
 ## How it behaves
 
 ### Agents
@@ -215,7 +229,7 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 
 ## Built from
 
-The layout and its four mods are clones. The pane header mod records `cloned_from` version 0.1.21, the spaces mod 0.1.16, and the others 0.1.15.
+The layout and four of its mods are clones; `coordinator-board` is new. The pane header mod records `cloned_from` version 0.1.21, the spaces mod 0.1.16, and the others 0.1.15.
 
 ### The layout
 
@@ -246,6 +260,7 @@ The root also sets `"preview": "layouts/coordinator.png"`, the picture Herdr's s
   - `mod.json` sets `"place": "none"` and `"title": "Agents"`. It also sets the overlay that `mod.open` uses, `{ "kind": "popup", "at": "top", "offset": 40, "width": 560, "height": 0.8 }`.
 - `mods/coordinator-spaces/` is a clone of the shipped `spaces` mod. Its `tile.js` is its own copy of the tile, without the `icon` argument.
 - `mods/coordinator-topbar/` is a clone of the shipped `workspace-chrome` mod. Its `main.js` draws only the top row.
+- `mods/coordinator-board/` is the board. `main.js` draws it and the confirm dialog, `popup.js` the question popup. `model.js`, `question.js` and `approve.js` hold the rules, with tests in `tests/test_coordinator_board.mjs`. `waiting.js` is a copy of the agents mod's. `board.svg` is its button's icon. `mod.json` adds "Coordinator board" to the command palette.
 - `mods/coordinator-pane/` is a clone of the shipped `pane` mod. Its `machine-tag.js` reads the table and picks each tag's name and colors.
 - `keys.json` binds `"cmd-k": "mod.open:coordinator-agents"` in a `"layout:coordinator"` section.
 
@@ -299,6 +314,15 @@ This layout adds the rest.
   - With `CHECK_FOR_UPDATES` set to `false`, it never fetches and never shows the dot.
   - It doesn't check during `herdr-app check`, or in its own popup.
 
+The board mod reads `coordinator-board.json` in Herdr's home every 3 seconds while it shows, and never writes it. It runs these, and only on a click:
+
+- `gh pr view <n> --json headRefOid,state` in the card's or board's `repo` folder, or the terminal's folder, when Approve is confirmed.
+- `hc send <terminal>` with `approve #<pr>` after that check, or with the typed answer from the question popup.
+- `hc read <terminal>` when the popup has no question text to show.
+- `xdg-open`, `open` or `explorer` for an issue or PR link.
+
+It runs `pane.focus`, `terminal.peek` and, from the top row, `tab.new`. It keeps the shared keys `coordinator-board.sent`, `coordinator-board.answered` and `coordinator-board.drafts`.
+
 ### Labels and stored values
 
 - `herdr.pinned` is written by `terminal.pin`. The mod reads it as `pinned` in `agents()`.
@@ -351,7 +375,8 @@ This layout adds the rest.
 
 ## Done when
 
-- `herdr-app check` passes on each of `mods/coordinator-agents`, `mods/coordinator-spaces`, `mods/coordinator-topbar` and `mods/coordinator-pane`.
+- With no `coordinator-board.json`, the board says so. With one card per phase, each shows in its column, and a card with `question` shows under Needs you.
+- `herdr-app check` passes on each of `mods/coordinator-board`, `mods/coordinator-agents`, `mods/coordinator-spaces`, `mods/coordinator-topbar` and `mods/coordinator-pane`.
 - With a second machine added, each terminal pane's header shows a tag for its Mac. With a table entry for a Mac's host name, its tag shows that entry's name and color.
 - With `LATEST_URL` serving a file holding `const LAYOUT_VERSION = 6;`, and `LATEST_KEY` set to an unused key like `coordinator.latest.test`, that key gets version 6, the dot shows, and Copy puts the update line on the clipboard. Serve with `python3 -m http.server`, and restore both constants afterward.
 - `layout.switch {name: "coordinator"}` shows the layout, and `herdr-app status` lists no errors.

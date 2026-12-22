@@ -31,6 +31,7 @@ leaves out.
 | [start.md](start.md) | You start a delegate |
 | [fleet.md](fleet.md) | You message, end or resume a delegate, arm the watcher, handle a line it prints, answer a question about the whole domain, or reach another coordinator |
 | [brief.md](brief.md) | You write a delegate's brief |
+| [board.md](board.md) | The user uses the Coordinator layout's board: its file exists, or they ask for it |
 | [restart.md](restart.md) | The user, another coordinator or `coordinator_restart.py` asks for a restart |
 | The fleet-sweep skill | At Start, after compaction or a restart, when the watcher fires, when a delegate's task finishes, and before every status reply |
 

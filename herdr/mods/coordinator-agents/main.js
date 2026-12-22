@@ -7,7 +7,7 @@ import { leadPanes, title } from "./tab-names.js";
 import { headerButton, initNewMenu, loadPrograms, newMenu } from "./new-agent.js";
 import { GUIDE_CENTER, OTHER_TABS_GROUP, TREE_INDENT, continued, otherTabs, splitTabs, tabRow, tabsSection, treeLines } from "./other-tabs.js";
 import { LABEL, palette, indexOf, nextIndex } from "./colors.js";
-import { buildTree, foldTree, isMetaCoordinator, markStatus, pinnedAddresses, subAgentAddresses, subRowName } from "./grouping.js";
+import { buildTree, foldTree, isMetaCoordinator, markStatus, pinnedAddresses, subAgentAddresses, subRowName, withSubWork } from "./grouping.js";
 import { initJumper, jumpRowsFor, jumpTo, renderJumper } from "./jumper.js";
 import { agentsWithWaitingAsIdle, waitingAsIdle } from "./waiting.js";
 import { RETRY_MS, tabRequestRetryDue, tabRequestSteps } from "./tab-requests.js";
@@ -228,10 +228,11 @@ export default class Agents extends View {
   }
 
   // An agent's name with its inbox counts right after it.
-  // With `program`, a program other than the default one follows the name, in `dim`.
+  // With `program`, a program other than the default one follows the name, in `dim`, unless it is the name.
   nameCell(t, address, name, color, { suffix = null, semibold = false, program = null } = {}) {
     const inbox = this.inboxLine(t, address);
-    const programName = program && program.key !== DEFAULT_PROGRAM_KEY ? program.name : null;
+    const saysProgram = program && program.key !== DEFAULT_PROGRAM_KEY && program.name !== name;
+    const programName = saysProgram ? program.name : null;
     return h_flex().flex_1().min_w(0).gap(8).items_center()
       .child(div().flex_shrink(1).min_w(0).truncate().text_color(color).when(semibold, (el) => el.font_semibold()).child(name))
       .when(Boolean(programName), (el) => el.child(div().flex_none().text_size(11.5).text_color(t.dim).child(programName)))
@@ -312,11 +313,9 @@ export default class Agents extends View {
     return needsUser(this.listed.get(k.address) ?? k.status, this.labelsOf.get(k.address));
   }
 
-  // A sub-agent's status: working while it rests and a sub-agent its fold hides works.
+  // A sub-agent's status, counting only the sub-agents its fold hides.
   kidShownStatus(s) {
-    const own = this.kidMark(s.t);
-    const hiddenWorking = !s.open && s.hidden.some((h) => kidStatus(h, this.listed) === "working");
-    return own === "idle" && hiddenWorking ? "working" : own;
+    return withSubWork(this.kidMark(s.t), s.hidden, (k) => kidStatus(k, this.listed));
   }
 
   // Shown when the sub-agent, or a folded one holding it, is on screen.
@@ -396,12 +395,9 @@ export default class Agents extends View {
       .child(String(n));
   }
 
-  // An idle or done agent whose sub-agents, at any depth, are working shows as working.
   shownStatus(all, a) {
-    const own = this.mark(a);
-    const isResting = own === "idle" || own === "done";
-    const subWorking = isResting && this.tree(all, a.address).some((s) => kidStatus(s.t, this.listed) === "working");
-    return subWorking ? "working" : own;
+    const below = this.tree(all, a.address).map((s) => s.t);
+    return withSubWork(this.mark(a), below, (k) => kidStatus(k, this.listed));
   }
 
   // With `a.address`, a stop the inbox plugin reports for that agent takes the mark's place.

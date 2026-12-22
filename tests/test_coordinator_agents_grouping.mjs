@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onlyWaiting } from "../herdr/mods/coordinator-agents/waiting.js";
-import { buildJumpRowElement, buildJumpRows, buildTree, coordinatorAddresses, effectiveParent, isMetaCoordinator, subRowName } from "../herdr/mods/coordinator-agents/grouping.js";
+import { buildJumpRowElement, buildJumpRows, buildTree, effectiveParent, isMetaCoordinator, subRowName } from "../herdr/mods/coordinator-agents/grouping.js";
 import "./test_coordinator_agents_tab_requests.mjs";
 import "./test_coordinator_pane_machine_tag.mjs";
 
@@ -164,7 +164,6 @@ test("buildJumpRowElement preserves row identity, click handler, name, hint, and
   const div = () => makeFakeGpuiElement("div");
   const h_flex = () => makeFakeGpuiElement("h_flex");
   const spaceTile = (_t, s) => makeFakeGpuiElement("spaceTile", [s.name]);
-  const icon = () => makeFakeGpuiElement("icon");
   const t = { foreground: "#fff", muted: "#aaa", dim: "#666", selected: "#222", hover: "#333" };
   let jumped = null;
   const view = {
@@ -175,8 +174,8 @@ test("buildJumpRowElement preserves row identity, click handler, name, hint, and
     status: (_t, { status }) => makeFakeGpuiElement("status", [status]),
   };
   const ui = {
-    h_flex, div, spaceTile, icon, view, t, scrolls: false, rowHeight: 30,
-    needsUser, palette: () => ["#111"], indexOf: () => 0, LABEL: "herdr.color",
+    h_flex, div, spaceTile, view, t, scrolls: false, rowHeight: 30,
+    palette: () => ["#111"], indexOf: () => 0, LABEL: "herdr.color",
     onJump: (_v, r) => { jumped = r.address; },
   };
 
@@ -267,7 +266,6 @@ test("3-level coordinator hierarchy nests child coordinators with fleet.parent, 
     { address: "d1", state: "live", parent: "d0", labels: {} },
     { address: "d2", state: "live", parent: "d1", labels: {} },
   ];
-  assert.equal(coordinatorAddresses(delegateWithSubDelegate).has("d1"), true);
   assert.equal(isMetaCoordinator(buildTree(delegateWithSubDelegate, "d0")), false);
   // Reciprocal coordinator fleet.parent cycle breaks deterministically without infinite recursion.
   const coordCycle = [
@@ -365,5 +363,33 @@ test("a question rings a resting top-level agent or coordinator, never a delegat
     ["t5", "working"],
     ["t6", "idle"],
     ["t7", "idle"],
+  ]);
+});
+
+test("a jumper row borrows the working dot from a sub-agent at any depth, and a question's ring wins", () => {
+  const asks = { "inbox.needs-you": "1" };
+  const all = [
+    live("t0", null),
+    live("t1", "t0"),
+    live("t2", "t1", {}, "working"),
+    live("t3", null, {}, "done"),
+    live("t4", "t3", {}, "working"),
+    live("t5", null, asks),
+    live("t6", "t5", {}, "working"),
+    live("t7", "t0", asks),
+    live("t8", "t7", {}, "working"),
+  ];
+  const top = ["t0", "t3", "t5"].map((address) => ({ address, status: all.find((t) => t.address === address).status }));
+
+  assert.deepEqual(listed({ all, top }).map((r) => [r.address, r.status]), [
+    ["t0", "working"],
+    ["t1", "working"],
+    ["t2", "working"],
+    ["t7", "working"],
+    ["t8", "working"],
+    ["t3", "working"],
+    ["t4", "working"],
+    ["t5", "blocked"],
+    ["t6", "working"],
   ]);
 });

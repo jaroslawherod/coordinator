@@ -63,14 +63,6 @@ export function resolvedParents(all) {
   return { live, parentOf };
 }
 
-// Coordinators among the live terminals: those labeled fleet.role=coordinator, and any
-// terminal another live terminal nests under.
-export function coordinatorAddresses(all) {
-  const { live, parentOf } = resolvedParents(all);
-  const labeled = live.filter((t) => t.labels?.["fleet.role"] === "coordinator").map((t) => t.address);
-  return new Set([...labeled, ...parentOf.values()]);
-}
-
 // A meta-coordinator: an agent with a direct sub-agent, from buildTree, labeled fleet.role=coordinator.
 // A sub-agent that only has sub-agents of its own does not make one.
 export const isMetaCoordinator = (subs) => subs.some((s) => s.lines.length === 1 && s.t.labels?.["fleet.role"] === "coordinator");
@@ -82,6 +74,13 @@ export function markStatus(status, labels, isSubAgent) {
   const mayAsk = !isSubAgent || labels?.["fleet.role"] === "coordinator";
   const asking = atRest && mayAsk && Boolean(labels?.["inbox.needs-you"]);
   return asking ? "blocked" : status;
+}
+
+// An idle or done row shows working while a sub-agent below it, at any depth, is working.
+export function withSubWork(own, below, statusOf) {
+  const isResting = own === "idle" || own === "done";
+  const isBorrowing = isResting && below.some((t) => statusOf(t) === "working");
+  return isBorrowing ? "working" : own;
 }
 
 // The pinned agents in agents(). Each has its own row, so no tree shows it.
@@ -174,11 +173,13 @@ export function buildJumpRows({
   needsUserFn,
 }) {
   const terminalOf = new Map((all ?? []).map((t) => [t.address, t]));
-  const coordinators = coordinatorAddresses(all);
   const pinned = pinnedAddresses(topAgents ?? []);
   const subAgents = subAgentAddresses(all, topAgents ?? []);
   const rows = [];
+  const statusOf = (k) => kidStatusFn(k, listedStatus);
+  const statusWithSubWork = (own, subs) => withSubWork(own, subs.map((s) => s.t), statusOf);
   for (const a of topAgents ?? []) {
+    const subs = buildTree(all, a.address, pinned);
     const topTerminal = terminalOf.get(a.address) ?? null;
     const topName = namesByAddress.get(a.address) ?? a.name ?? a.address;
     const topPane = paneByTerminal.get(a.address) ?? a.pane ?? null;
@@ -192,15 +193,15 @@ export function buildJumpRows({
       hasPane: true,
       parentName: null,
       parentAddress: null,
-      status: markStatus(a.status, topTerminal?.labels, subAgents.has(a.address)),
+      status: statusWithSubWork(markStatus(a.status, topTerminal?.labels, subAgents.has(a.address)), subs),
       blocked: Boolean(needsUserFn(a.status, topTerminal?.labels)),
       lines: [],
     });
-    for (const s of buildTree(all, a.address, pinned)) {
+    for (const s of subs) {
       const k = s.t;
       const paneAgent = agentByAddress.get(k.address) ?? null;
       const childPane = paneByTerminal.get(k.address) ?? paneAgent?.pane ?? null;
-      const st = kidStatusFn(k, listedStatus);
+      const st = statusOf(k);
       const childBlocked = Boolean(st === "blocked" || k.labels?.["inbox.needs-you"] || k.labels?.["inbox.stop"]);
       const childName = subRowName(k, paneAgent ? namesByAddress : null);
       rows.push({
@@ -210,11 +211,10 @@ export function buildJumpRows({
         pane: childPane,
         name: childName,
         isChild: true,
-        isCoordinator: coordinators.has(k.address),
         hasPane: Boolean(childPane),
         parentName: topName,
         parentAddress: a.address,
-        status: markStatus(st, k.labels, true),
+        status: statusWithSubWork(markStatus(st, k.labels, true), buildTree(all, k.address, pinned)),
         blocked: childBlocked,
         lines: s.lines,
       });
@@ -234,12 +234,10 @@ export function buildJumpRowElement(r, i, {
   h_flex,
   div,
   spaceTile,
-  icon,
   view,
   t,
   scrolls,
   rowHeight,
-  needsUser,
   palette,
   indexOf,
   LABEL,
@@ -249,10 +247,9 @@ export function buildJumpRowElement(r, i, {
   const selected = i === view.at;
   const focusedRow = Boolean(a?.focused);
   const labels = view.labelsOf.get(address);
-  const nameColor = focusedRow || needsUser(status, labels) || status === "blocked" ? t.foreground : t.muted;
+  const nameColor = focusedRow || r.blocked ? t.foreground : t.muted;
   const machine = address.includes("/") ? address.split("/")[0] : null;
   const color = palette(t)[indexOf(labels?.[LABEL])];
-  const pic = isChild ? icon(r.t?.program, 13, nameColor, !r.isCoordinator) : null;
   const hint = isChild ? (hasPane ? parentName : `${parentName} · peek`) : machine;
   return h_flex()
     .id(`jump-${address}`)
@@ -270,9 +267,9 @@ export function buildJumpRowElement(r, i, {
     .on_click(() => onJump(view, r))
     .when(scrolls, (el) => el.absolute().left(0).right(0).top(i * rowHeight - view.scroll))
     .child(isChild
-      ? h_flex().gap(6).items_center().child(div().text_size(11).text_color(t.dim).child("└")).when(Boolean(pic), (el) => el.child(pic))
+      ? div().text_size(11).text_color(t.dim).child("└")
       : spaceTile(t, { id: a.space, name: a.space_name, color }))
-    .child(view.nameCell(t, address, name, nameColor))
+    .child(view.nameCell(t, address, name, nameColor, { program: isChild ? r.t?.program : a.program }))
     .when(Boolean(hint), (el) => el.child(div().flex_shrink(0).text_size(10).text_color(t.dim).child(hint)))
     .child(view.status(t, { status, address }));
 }

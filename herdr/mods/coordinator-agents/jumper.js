@@ -4,7 +4,6 @@
 import { div, svg } from "gpui-kit";
 import { h_flex, v_flex, Input, InputState } from "gpui-base";
 import { agents, closeOverlay, panes, props, run, terminals } from "herdr";
-import { icon } from "./icon.js";
 import { LABEL, indexOf, palette } from "./colors.js";
 import { buildJumpRowElement, buildJumpRows } from "./grouping.js";
 import { agentsWithWaitingAsIdle } from "./waiting.js";
@@ -67,8 +66,8 @@ export function renderJumper(view, t, { kidStatus, needsUser, zoom }) {
   const inView = (i) => !scrolls || ((i + 1) * JUMP_ROW_HEIGHT > view.scroll && i * JUMP_ROW_HEIGHT < view.scroll + height);
 
   const rowUi = {
-    h_flex, div, spaceTile, icon, view, t, scrolls,
-    rowHeight: JUMP_ROW_HEIGHT, needsUser, palette, indexOf, LABEL, onJump: jumpTo,
+    h_flex, div, spaceTile, view, t, scrolls,
+    rowHeight: JUMP_ROW_HEIGHT, palette, indexOf, LABEL, onJump: jumpTo,
   };
 
   return v_flex()

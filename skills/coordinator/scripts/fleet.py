@@ -386,10 +386,15 @@ def start_delegate(name: str, cwd: str, tab_label: str, labels: dict[str, str], 
     return terminal, {"address": terminal["address"], "space": space, "tab": tab, "parent": parent}
 
 
-def send(address: str, text: str, timeout: int) -> tuple[str, str]:
+def if_still(status: str | None) -> list[str]:
+    """`hc send`'s flag that types only while an idle agent is still idle."""
+    return ["--if", "idle"] if status == "idle" else []
+
+
+def send(address: str, text: str, timeout: int, status: str | None = None) -> tuple[str, str]:
     """Type text into a terminal's agent with `hc send`. Returns what hc printed, and why the send failed or ""."""
     try:
-        sent = subprocess.run(["hc", "send", "--json", "--", address, text], capture_output=True, text=True,
+        sent = subprocess.run(["hc", "send", "--json", *if_still(status), "--", address, text], capture_output=True, text=True,
                               timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as error:
         return "", f"hc send {address}: {error}"

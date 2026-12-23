@@ -6,13 +6,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import watch_agents
+from untrusted import read_plain, write_plain
 from check_error import CheckError
 
 BRIEF_TEMPLATE = Path(__file__).resolve().parent.parent / "brief.md"
 SHELL_COMMANDS_LINE = (
     "Claude Code's permission check stops for the user's answer at a shell command it cannot fully parse, such as "
-    "`sh -c`, or `rm` on a variable or a glob. Run one literal command per shell call, and put a multi-step check "
-    "in a `.scratch/` script that you run with `sh <file>`."
+    "`sh -c`, or `rm` on a variable or a glob. Run one literal command per shell call, and never put steps in a "
+    "script file, `sh -c` or a variable to get past the check. If a step cannot be written as one literal command, "
+    "or is refused, stop and let the user answer."
 )
 
 
@@ -63,8 +65,7 @@ def add_report_section(brief: str, coordinator_address: str) -> bool:
     end of that section. Any other brief gets brief.md's Report section appended.
     """
     path = Path(brief)
-    with path.open(encoding="utf-8", newline="") as opened:
-        text = opened.read()
+    text = read_plain(path)
     outside_code, closing_line = watch_agents.read_fences(text)
     words = " ".join(" ".join(line for _, line in outside_code).split()).lower()
     headings = watch_agents.headings_in(outside_code)
@@ -94,16 +95,14 @@ def add_report_section(brief: str, coordinator_address: str) -> bool:
     addition += section.replace("\n", line_break) + line_break
     if tail:
         addition += line_break
-    with path.open("w", encoding="utf-8", newline="") as written:
-        written.write(head + addition + tail)
+    write_plain(path, head + addition + tail)
     return True
 
 
 def add_shell_commands_line(brief: str) -> bool:
     """Add SHELL_COMMANDS_LINE to a brief that lacks it, before its Report heading or at its end. True when it did."""
     path = Path(brief)
-    with path.open(encoding="utf-8", newline="") as opened:
-        text = opened.read()
+    text = read_plain(path)
     if SHELL_COMMANDS_LINE in text:
         return False
     outside_code, closing_line = watch_agents.read_fences(text)
@@ -120,6 +119,5 @@ def add_shell_commands_line(brief: str) -> bool:
         lines = text.splitlines(keepends=True)
         head, tail = "".join(lines[:report]), line_break + "".join(lines[report:])
     head = head.rstrip("\r\n") + line_break * 2 if head.strip() else ""
-    with path.open("w", encoding="utf-8", newline="") as written:
-        written.write(head + SHELL_COMMANDS_LINE + line_break + tail)
+    write_plain(path, head + SHELL_COMMANDS_LINE + line_break + tail)
     return True

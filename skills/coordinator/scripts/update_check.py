@@ -33,7 +33,7 @@ COORDINATOR_REPO_FILES = ("install.sh", "config.example.json", "skills/coordinat
 
 def git(clone: str, *args: str) -> str | None:
     try:
-        done = subprocess.run(["git", "-C", clone, *args], capture_output=True, text=True, timeout=FETCH_SECONDS,
+        done = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", clone, *args], capture_output=True, text=True, timeout=FETCH_SECONDS,
                               env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     except (OSError, subprocess.TimeoutExpired):
         return None

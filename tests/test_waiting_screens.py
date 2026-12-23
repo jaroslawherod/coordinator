@@ -42,7 +42,17 @@ class TestWaitingScreens(unittest.TestCase):
                          "    project you created or one you trust?, at length.\n")
         for agent in ("codex", "claude"):
             self.assertNotEqual(delegate_start.waiting_screen(agent, printed_brief), "")
-            self.assertEqual(delegate_start.waiting_screen(agent, printed_brief, [brief]), "")
+        self.assertEqual(delegate_start.waiting_screen("codex", printed_brief, [brief]), "")
+        # A running Claude Code shows its prompt box, which its trust screen replaces.
+        rule = "─" * 40
+        running = f"{printed_brief}{rule}\n❯ \n{rule}\n"
+        self.assertEqual(delegate_start.waiting_screen("claude", running, [brief]), "")
+        # Without a box, a brief that holds the dialog's words does not hide it.
+        quoting = brief + CLAUDE_CODE_TRUST_SCREEN
+        self.assertEqual(delegate_start.waiting_screen("claude", CLAUDE_CODE_TRUST_SCREEN, [quoting]),
+                         "Quick safety check")
+        self.assertEqual(delegate_start.waiting_screen("codex", CODEX_TRUST_SCREEN, [CODEX_TRUST_SCREEN]),
+                         "Trust this folder?")
         self.assertEqual(delegate_start.waiting_screen("codex", CODEX_HOOKS_SCREEN, [brief]), "Hooks need review")
         self.assertEqual(delegate_start.waiting_screen("claude", CLAUDE_CODE_TRUST_SCREEN, [brief]),
                          "Quick safety check")

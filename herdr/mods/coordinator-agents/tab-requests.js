@@ -29,7 +29,7 @@ export function parseTabRequest(value) {
 // The tab is the one the terminal's `herdr.tab` label places it in, as Herdr shows terminals.
 // That label uses ids local to the terminal's machine, so a remote terminal's id gets its machine's
 // prefix, and the tab must be in a space on that same machine.
-export function tabRequestSteps({ terminals, machines, spaces, sent, now }) {
+export function tabRequestSteps({ terminals, machines, spaces, panes = [], sent, now }) {
   const ready = new Set(machines.filter((m) => m.layout === "ready").map((m) => m.name ?? ""));
   const tabs = new Map(spaces.flatMap((s) => s.tabs.map((tab) => [tab.id, { ...tab, machine: s.machine ?? "" }])));
   const open = new Set();
@@ -49,7 +49,10 @@ export function tabRequestSteps({ terminals, machines, spaces, sent, now }) {
     if (!ready.has(machine)) continue;
     const tabId = labels["herdr.tab"];
     const found = typeof tabId === "string" && tabs.get(machine ? `${machine}/${tabId}` : tabId);
-    const tab = found && found.machine === machine ? found : null;
+    // Any agent can set its own labels, so a tab that shows only other terminals is left alone.
+    const shown = found ? panes.filter((p) => p.tab === found.id) : [];
+    const theirs = shown.length > 0 && !shown.some((p) => p.terminal === t.address);
+    const tab = found && found.machine === machine && !theirs ? found : null;
     const answered = last && last.step !== "rename";
     const named = tab && tab.named && tab.name === request.name;
     const step = answered || named ? "answer" : "rename";

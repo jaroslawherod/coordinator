@@ -12,17 +12,19 @@ import inbox_state
 import status_issues
 from fleet import age, parse_time
 from pr_waits import waits_on
+from untrusted import one_line
 
 DEFAULT_BRANCHES = ("main", "master")
 
 
 def delegate_note(delegate: dict, now: dt.datetime) -> str:
+    task = one_line(delegate["task"])
     if delegate["status"] == "ended":
-        return f"[{delegate['task']}] ended {age(delegate['ended_at'], now)} ago"
+        return f"[{task}] ended {age(delegate['ended_at'], now)} ago"
     if delegate["status"] == "working":
-        return f"[{delegate['task']}] working"
-    still_running = f", {delegate['still_running']}" if delegate.get("still_running") else ""
-    return f"[{delegate['task']}] {delegate['status']}, quiet {age(delegate['last_response'], now)}{still_running}"
+        return f"[{task}] working"
+    still_running = f", {one_line(delegate['still_running'])}" if delegate.get("still_running") else ""
+    return f"[{task}] {delegate['status']}, quiet {age(delegate['last_response'], now)}{still_running}"
 
 
 def render(state: dict) -> str:
@@ -48,13 +50,13 @@ def render(state: dict) -> str:
     start_of_time = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
     waiting_prs = [
         (ask["since"] or start_of_time, "the user",
-         f"{inbox_state.waited(ask, now):>4}  {ask['kind']:<8}  {ask['holder']}  {ask['ask']}")
+         f"{inbox_state.waited(ask, now):>4}  {ask['kind']:<8}  {one_line(ask['holder'])}  {one_line(ask['ask'])}")
         for ask in asks
     ]
     for repo, pr, holders in rows:
         who, what, event, since = waits_on(pr, open_branches[repo])
         link = f"[#{pr['number']}]({pr['url']})" if pr.get("url") else f"#{pr['number']}"
-        waiting_prs.append((since or now, who, f"{age(since, now):>4}  {link} {what}, {event} {age(since, now)} ago  ·  {'; '.join(holders)}  ·  {pr['title'][:70]}"))
+        waiting_prs.append((since or now, who, f"{age(since, now):>4}  {link} {what}, {event} {age(since, now)} ago  ·  {'; '.join(holders)}  ·  {one_line(pr['title'], 70)}"))
     for _, who, line in sorted(waiting_prs, key=lambda row: row[0]):
         groups[who].append(line)
 
@@ -91,7 +93,7 @@ def render(state: dict) -> str:
     if state["findings"]:
         out += ["", f"Findings in delegates' inboxes ({sum(f['count'] for f in state['findings'])})"]
         for finding in sorted(state["findings"], key=lambda f: f["since"] or start_of_time):
-            out.append(f"  {age(finding['since'], now):>4}  {finding['holder']}  {finding['title']}")
+            out.append(f"  {age(finding['since'], now):>4}  {one_line(finding['holder'])}  {one_line(finding['title'])}")
 
     if without_pr:
         out += ["", f"Delegates with no open pull request ({len(without_pr)})"]
@@ -101,7 +103,7 @@ def render(state: dict) -> str:
                 ended = parse_time(pr["mergedAt"] or pr["closedAt"])
                 note = f"#{pr['number']} {'merged' if pr['mergedAt'] else 'closed'} {age(ended, now)} ago"
             elif delegate["problem"]:
-                note = delegate["problem"]
+                note = one_line(delegate["problem"], 300)
             elif delegate["branch"] in DEFAULT_BRANCHES:
                 note = f"on {delegate['branch']}, no pull request"
             else:
@@ -111,7 +113,7 @@ def render(state: dict) -> str:
     missing = [d for d in delegates if not d["in_backlog"]]
     if missing:
         out += ["", f"Delegates the notes' Open section does not name ({len(missing)}): "
-                + ", ".join(f"[{d['task']}] {d['session']}" for d in missing)]
+                + ", ".join(f"[{one_line(d['task'])}] {d['session']}" for d in missing)]
     if state["unnamed"]:
         by_repo: dict[str, list[int]] = {}
         for item in state["unnamed"]:

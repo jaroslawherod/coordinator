@@ -7,7 +7,13 @@ import subprocess
 import sys
 
 
+# A delegate can write its repo's config, and core.fsmonitor there names a program `git status` runs.
+GIT = ("git", "-c", "core.fsmonitor=false")
+
+
 def run(*args, cwd=None):
+    if args[0] == "git":
+        args = (*GIT, *args[1:])
     try:
         out = subprocess.run(args, capture_output=True, text=True, cwd=cwd)
     except OSError:
@@ -50,7 +56,7 @@ def pr_summary(prs):
 
 def is_ancestor(repo, commit, descendant):
     return subprocess.run(
-        ["git", "-C", repo, "merge-base", "--is-ancestor", commit, descendant],
+        [*GIT, "-C", repo, "merge-base", "--is-ancestor", commit, descendant],
         capture_output=True,
     ).returncode == 0
 

@@ -43,6 +43,7 @@ DEFAULTS = {
     "keep_running": [],
     "delegate_claude_args": [],
     "delegate_env": {},
+    "allow_delegate_permission_flags": False,
     "inbox_store": None,
     "notes_limit_kb": None,
     "done_limit_kb": None,
@@ -65,6 +66,8 @@ DEPRECATED_OVERRIDE_KEYS = {"runtime"}
 
 STRING_LIST_KEYS = {"keep_running", "delegate_claude_args", "user_names", "open_ask_patterns"}
 BLOCKED_CLAUDE_FLAGS = ("--session-id", "--resume", "-r", "--continue", "-c", "--name", "-n", "--bg", "--background")
+PERMISSION_FLAGS = ("--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--permission-mode")
+ENV_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*\Z")
 ENUM_VALUES = {
     "github": {"auto", "on", "off"},
     "inbox": {"auto", "on", "off"},
@@ -94,7 +97,7 @@ DOMAIN_OVERRIDE_KEYS = {
     "instructions_file",
     "keep_running",
 }
-PROFILE_DISALLOWED_KEYS = {"profiles", "active_profile", "domains"}
+PROFILE_DISALLOWED_KEYS = {"profiles", "active_profile", "domains", "allow_delegate_permission_flags"}
 _EXPLICIT_OVERRIDES_BY_CONFIG: dict[Path, dict] = {}
 
 
@@ -158,9 +161,20 @@ def _validate_layer(raw: dict, source: str, *, allowed_keys: set[str], allow_ali
                     raise ValueError(f"{source}: herdr.{hkey} must be a JSON bool")
         if key == "delegate_env" and value is not None:
             for env_key, env_value in value.items():
-                if not isinstance(env_key, str) or not env_key or "=" in env_key or not isinstance(env_value, str):
+                if not isinstance(env_key, str) or not ENV_NAME.match(env_key) or not isinstance(env_value, str):
                     raise ValueError(f"{source}: delegate_env must map non-empty variable names to strings")
     return active
+
+
+def _refuse_permission_flags(active: dict, source: str) -> None:
+    layers = [(source, active)]
+    for group in ("profiles", "domains"):
+        layers += [(f"{source} {group}.{name}", layer) for name, layer in active.get(group, {}).items()]
+    for where, layer in layers:
+        for arg in layer.get("delegate_claude_args", []):
+            if arg.split("=", 1)[0] in PERMISSION_FLAGS:
+                raise ValueError(f"{where}: delegate_claude_args sets {arg}, which changes what delegates may do "
+                                 "without asking. To allow it, set allow_delegate_permission_flags to true")
 
 
 def validate_config_dict(saved: dict, source: str = "<config>") -> dict:
@@ -197,6 +211,9 @@ def validate_config_dict(saved: dict, source: str = "<config>") -> dict:
                 dvalue, f"{source} domains.{dname}", allowed_keys=DOMAIN_OVERRIDE_KEYS, allow_aliases=False
             )
         active["domains"] = validated_domains
+
+    if not active.get("allow_delegate_permission_flags"):
+        _refuse_permission_flags(active, source)
 
     merged = copy.deepcopy(DEFAULTS)
     for key, value in active.items():

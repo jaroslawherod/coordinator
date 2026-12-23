@@ -7,6 +7,9 @@ import signal
 import subprocess
 import sys
 
+import fleet
+from restart_screen import dialog_on_screen
+
 COMMAND_TIMEOUT_SECONDS = 60
 
 
@@ -29,6 +32,15 @@ def tell_owner_it_stopped(owner):
     print(message, file=sys.stderr, flush=True)
     if owner:
         try:
-            subprocess.run(["hc", "send", owner, message], capture_output=True, timeout=COMMAND_TIMEOUT_SECONDS)
+            dialog = dialog_on_screen(None, fleet.read_screen(owner, 0))
+            if dialog:
+                print(f"Not sent to {owner}: it shows \"{dialog}\", which the user answers.", file=sys.stderr)
+                return
+            status = ((fleet.terminal_or_none(owner) or {}).get("status") or {}).get("state")
+        except (fleet.CheckError, ValueError):
+            status = None
+        try:
+            subprocess.run(["hc", "send", *fleet.if_still(status), owner, message], capture_output=True,
+                           timeout=COMMAND_TIMEOUT_SECONDS)
         except (OSError, subprocess.TimeoutExpired):
             pass

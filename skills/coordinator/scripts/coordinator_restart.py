@@ -43,6 +43,7 @@ import shlex
 import subprocess
 import sys
 import time
+import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -166,6 +167,15 @@ def valid_parent(raw: str | None) -> str | None:
     return val
 
 
+def check_typeable(shell: str, words: list[str]) -> None:
+    """Refuse words that shlex quoting does not keep whole when typed at a prompt: a control character is a key
+    press, and fish reads a backslash inside single quotes as an escape."""
+    for word in words:
+        if any(unicodedata.category(c) == "Cc" for c in word) or (shell == "fish" and "\\" in word):
+            raise Refused(f"{word!r} cannot be typed safely at a {shell} prompt, so nothing was typed. "
+                          "Start the coordinator in a new tab with `start` and no --in")
+
+
 def start_in(address: str, domain: str, cwd: str, label: str, parent: str | None = None) -> None:
     """Start a new coordinator session in `cwd`, in a terminal at a shell prompt or one whose agent has exited."""
     terminal = json.loads(run(["hc", "get", address, "--json"]))
@@ -176,9 +186,10 @@ def start_in(address: str, domain: str, cwd: str, label: str, parent: str | None
     herdr_cfg = effective["herdr"]
     lbls = coordinator_labels(domain, label, pin=herdr_cfg["pin_coordinator"], parent=eff_parent)
     if terminal.get("state") == "live":
-        at_a_shell = (listed(address) or {}).get("agent") in SHELLS
-        if not at_a_shell:
+        shell = (listed(address) or {}).get("agent")
+        if shell not in SHELLS:
             raise Refused(f"terminal {address} is not at a shell prompt, so a command typed there would go to its program")
+        check_typeable(shell, [cwd, *program])
         run(["hc", "label", address, *(f"{k}={v}" for k, v in lbls.items())])
         send_bare_text(address, f"cd {shlex.quote(cwd)} && {shlex.join(program)}")
         if herdr_cfg["split_inbox"]:
@@ -222,7 +233,8 @@ def report_started(address: str, domain: str, tab: str | None = None) -> None:
         print(f"Regrouped {len(regrouped)} surviving {noun} under {address}: {', '.join(regrouped)}")
     for name, addr, detail in failed:
         if addr:
-            print(f"Could not regroup {name} ({addr}): {detail}. Retry `hc label {addr} fleet.parent={address} fleet.domain={domain}`")
+            retry = shlex.join(["hc", "label", addr, f"fleet.parent={address}", f"fleet.domain={domain}"])
+            print(f"Could not regroup {name} ({addr}): {detail}. Retry `{retry}`")
         else:
             print(f"Could not regroup surviving delegates ({name}): {detail}")
 
@@ -320,7 +332,8 @@ def main() -> int:
         exit_session(agent)
         if args.command == "stop":
             print(f"The {domain} coordinator exited. Terminal {agent['address']} holds a shell. Start a new one with:\n"
-                  f"  {fleet.SCRIPTS}/coordinator_restart.py start {domain} --cwd {agent['cwd']} --in {agent['address']}")
+                  f"  {shlex.quote(fleet.SCRIPTS + '/coordinator_restart.py')} start {shlex.quote(domain)} "
+                  f"--cwd {shlex.quote(agent['cwd'])} --in {shlex.quote(agent['address'])}")
             return 0
         start_in(agent["address"], domain, agent["cwd"], label)
         return 0

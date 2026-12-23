@@ -9,6 +9,9 @@ It watches those sessions, relays their questions to you, checks their
 work, and cleans up when a task lands. You talk to one session, and up to
 three others work in parallel.
 
+This is jaroslawherod's fork of
+[petekp/coordinator](https://github.com/petekp/coordinator), the original work.
+
 It is a pair of skills for [Claude Code](https://claude.com/claude-code),
 with Python scripts that drive [Herdr](https://herdr.dev). Herdr runs each
 agent in a terminal that stays alive and shows them all in one app.
@@ -62,7 +65,8 @@ Optional:
 - Codex, for delegates you choose to run on Codex.
 - The [inbox](https://github.com/petekp/inbox) mod for Claude Code collects
   every question in one pane. The scripts read its saved questions when it
-  is installed.
+  is installed. It is a separate third-party plugin, and its install is
+  unpinned: you get its latest version.
 - The Coordinator layout for Herdr is in `herdr/`, described under
   [Herdr sidebar](#herdr-sidebar). Its sidebar names the tabs the scripts
   start. Without it, those tabs keep the app's default names.
@@ -73,24 +77,35 @@ Tested on macOS with herdr-core 0.1.21, the Herdr app 0.1.15 and Claude Code
 Install herdr-core with:
 
 ```sh
-curl -fsSL https://releases.herdr.dev/core/install.sh | sh
+f=$(mktemp)
+curl -fsSL https://releases.herdr.dev/core/install.sh -o "$f"
+less "$f"   # read it first
+sh "$f"
 ```
+
+If Herdr publishes a checksum for the script, compare it before running.
 
 and download the Herdr app from [herdr.dev](https://herdr.dev).
 
 ## Install
 
-To have an agent do it, paste this into Claude Code:
+Clone first, so you and your agent can read what you are about to run:
+
+```sh
+git clone https://github.com/jaroslawherod/coordinator.git ~/src/coordinator
+```
+
+To have an agent do the rest, paste this into Claude Code:
 
 ```
-Set up the coordinator workflow by following https://raw.githubusercontent.com/petekp/coordinator/main/SETUP.md
+Set up the coordinator workflow by following ~/src/coordinator/SETUP.md
 ```
 
 It installs Herdr, these skills and the Inbox plugin, and offers the
-[Herdr sidebar](#herdr-sidebar), asking before each step. To install by hand:
+[Herdr sidebar](#herdr-sidebar), asking before each step. To install by hand,
+run:
 
 ```sh
-git clone https://github.com/petekp/coordinator.git ~/src/coordinator
 ~/src/coordinator/install.sh
 ```
 
@@ -107,19 +122,19 @@ coordinator tells you when it is. It never pulls by itself. To uninstall, run
 ![The Coordinator layout](herdr/preview.png)
 
 The `herdr/` folder holds an optional Herdr layout made for this workflow.
-Its sidebar lists pinned coordinators first, in the order you drag them,
+It adds a
+kanban board of the work in flight, described in
+[herdr/BOARD.md](herdr/BOARD.md). Its sidebar lists pinned coordinators first, in the order you drag them,
 with each coordinator's delegates under it. The tab bar hides while a
 coordinator's tab shows. Each agent gets a colored tile, and the inbox's
 counts follow its name. The layout works without the coordinator or the
 inbox, but the counts need the inbox.
 
-It is listed in Herdr's layout gallery at
-[herdr.dev/layouts/petekp/coordinator--herdr](https://herdr.dev/layouts/petekp/coordinator--herdr).
-The agent that follows SETUP.md offers the layout. To add it yourself, paste
+Herdr's layout gallery lists upstream's version, not this fork's. The agent that follows SETUP.md offers the layout. To add it yourself, paste
 this into an agent running inside the Herdr app:
 
 ```
-Add the Herdr layout at https://github.com/petekp/coordinator/tree/main/herdr
+Add the Herdr layout at https://github.com/jaroslawherod/coordinator/tree/main/herdr
 ```
 
 The agent reads [herdr/RECIPE.md](herdr/RECIPE.md) and the layout's files,
@@ -129,8 +144,8 @@ the right of the picture.
 
 Once a day the sidebar's top row checks GitHub for a newer version of the
 layout, and shows a dot when one exists. Clicking the dot gives you a
-line to paste to your agent, which updates the files you haven't edited and
-asks about the rest. The agent asks at install whether to keep the check.
+line to paste to your agent, which shows you the diff of each new or changed
+code file and asks before it copies it. The agent asks at install whether to keep the check.
 
 ## Configure
 
@@ -150,7 +165,8 @@ another config file. Supports `profiles` and per-domain overrides (`domains`).
 | `new_prs` | `all` or `none`. With `none`, the fleet watcher prints no line for pull requests that other accounts open and does not ask GitHub for them; `issue` lines are unchanged. Often set under `domains.<domain>` | `all` |
 | `keep_running` | domains whose delegates are never ended for being quiet | none |
 | `delegate_claude_args` | extra Claude Code arguments for every delegate, such as `["--autocompact", "300000"]` | none |
-| `delegate_env` | environment variables set for every delegate | `{}` |
+| `delegate_env` | environment variables set for every delegate; each name must be a valid variable name | `{}` |
+| `allow_delegate_permission_flags` | allows `--dangerously-skip-permissions`, `--allow-dangerously-skip-permissions` and `--permission-mode` in `delegate_claude_args`, which are refused otherwise. Top level only | `false` |
 | `inbox_store` | the inbox's saved state, needed only when more than one exists | found on its own |
 | `notes_limit_kb` | most kilobytes the coordinator reads at each start: the whole notes file, or everything outside Done in an older notes file that still holds Later and Done. At 20, `fleet_status.py --resume` usually prints the notes and the fleet's status in under 30,000 characters, the size at which a tool result can lose its middle, and warns when it does not. Leave it unset to give each shape its own default; a value you set applies to both. `backlog_limit_kb` is its older name | 20, or 40 for a file in one piece |
 | `done_limit_kb` | most kilobytes of the Done section. Leave it unset to give each shape its own default; a value you set applies to both | 100, or 20 for a file in one piece |

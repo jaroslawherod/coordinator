@@ -7,12 +7,13 @@ A sidebar for running several projects at once through coordinators. A coordinat
 - A delegate's row stays quiet. A stopped one shows a small red dot and nothing more.
 - The tab bar hides while you are in a coordinator's tab, and Cmd-K jumps to any agent by name.
 - Colors come from your theme, and the Spaces list folds away.
+- A kanban board shows each unit of work in its phase, with a limit per column and what waits on you.
 
 ![Coordinator](preview.png)
 
-The [coordinator skill](https://github.com/petekp/coordinator) for Claude Code runs a coordinator agent and its delegates in Herdr. A coordinator pins itself, and its delegates start as its sub-agents, so they appear nested under it. The counts come from the [inbox plugin](https://github.com/petekp/inbox) for Claude Code. The layout works without either one.
+The [coordinator skill](https://github.com/jaroslawherod/coordinator), a fork of [petekp's](https://github.com/petekp/coordinator), for Claude Code runs a coordinator agent and its delegates in Herdr. A coordinator pins itself, and its delegates start as its sub-agents, so they appear nested under it. The counts come from the [inbox plugin](https://github.com/petekp/inbox) for Claude Code. The layout works without either one.
 
-When you install this layout, offer the person the inbox plugin too, unless `claude plugin list` already shows `inbox` or Claude Code isn't installed. On a yes, run `claude plugin marketplace add petekp/inbox` and then `claude plugin install inbox@inbox`. It takes effect in new Claude Code sessions, and in open ones after `/reload-plugins`. The plugin installs and updates its own Herdr panel. The first `/inbox` inside the Herdr app offers it, and the person presses Install. The right-hand panel in the picture above is that panel, on its Status view.
+When you install this layout, offer the person the inbox plugin too, unless `claude plugin list` already shows `inbox` or Claude Code isn't installed. It is a separate third-party plugin, installed unpinned: say so. On a yes, run `claude plugin marketplace add petekp/inbox` and then `claude plugin install inbox@inbox`. It takes effect in new Claude Code sessions, and in open ones after `/reload-plugins`. The plugin installs and updates its own Herdr panel. The first `/inbox` inside the Herdr app offers it, and the person presses Install. The right-hand panel in the picture above is that panel, on its Status view.
 
 The top row checks GitHub daily for layout updates. Tell the person what the mods run and ask whether to keep this check; on no, set `CHECK_FOR_UPDATES` to `false` in `mods/coordinator-topbar/main.js`. Update via "Updating" at the end.
 
@@ -26,10 +27,10 @@ The window is Herdr's `main` layout with three of its sidebar mods and its pane 
 
 ### Top row
 
-- The row has no Herdr logo or name. Two 26px buttons sit at its right end, each with a 15px icon in `muted`.
-- The first button is search. The second is the sidebar toggle.
+- The row has no Herdr logo or name. Three 26px buttons sit at its right end, each with a 15px icon in `muted`.
+- The first button opens the board, the second is search and the third is the sidebar toggle.
 - On macOS in a window, the row starts 76px from the left to leave room for the window buttons.
-- When a newer version of the layout exists, an 8px dot in `accent` sits left of search, centered in a 26px button like the other two. On the rail it waits until the sidebar is widened. Clicking it opens a 340×206px popup. The popup says which version is out and which one is installed, and shows the line "Update the Coordinator layout from herdr.dev/layouts/petekp/coordinator--herdr" with a Copy button. Copy puts that line on the clipboard and closes the popup.
+- When a newer version of the layout exists, an 8px dot in `accent` sits left of the board button, centered in a 26px button like the others. On the rail it waits until the sidebar is widened. Clicking it opens a 340×206px popup. The popup says which version is out and which one is installed, and shows the line "Update the Coordinator layout from https://github.com/jaroslawherod/coordinator/tree/main/herdr" with a Copy button. Copy puts that line on the clipboard and closes the popup.
 
 ### Spaces
 
@@ -121,6 +122,16 @@ Cmd-K opens a popup near the top of the window. It is 560px wide and at most 80%
 - The list is at most 360px tall and scrolls past that.
 - With nothing to show, it says "No agent matches." or "No agents yet."
 
+### The board
+
+A tab named Board, with the columns TODO, PLAN, IMPLEMENT, CI, REVIEW/SHIP and DONE. Each limited column shows `n/limit` and "full" or "over". DONE starts collapsed. Above them, "Needs you" lists the cards that wait on the person. It is empty until a coordinator writes `coordinator-board.json`, as [BOARD.md](BOARD.md) says.
+
+- Double-clicking a card goes to its worker, and a right click peeks at it.
+- A "?" opens the worker's question with a field for your answer.
+- A card in review with `pr`, `head` and `terminal` has an Approve button. Its dialog shows the title, checks and head from GitHub. Approve reads them again and sends `approve #<pr>` to the worker.
+- It refuses when the PR isn't open, the card changed, is blocked or has a question, the head moved, any check failed, or the worker's folder isn't a clone of the card's repo.
+- Links open only for `https://github.com/` addresses.
+
 ### The tab bar
 
 The 42px tab bar is hidden while the shown tab holds a pinned agent. It shows on any other tab.
@@ -144,7 +155,7 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - Clicking an agent's row focuses its pane. Clicking a sub-agent focuses its pane, or peeks at it when it has no pane.
 - Pin to the top moves the agent and its sub-agents to the Pinned group, out of any parent's card or tree. Unpin moves them back. The pin lasts as long as the terminal, for every client.
 - A pinned row can be dragged. The drag starts once the pointer moves 4 points with the button held.
-- While dragging, the row being moved drops to 50% opacity. A 2px `accent` line marks where it will land, above or below the row under the pointer.
+- The dragged row drops to 50% opacity. A 2px `accent` line marks where it will land, above or below the row under the pointer.
 - Releasing over another pinned row moves the agent there. The order is saved and survives a restart. A newly pinned agent goes last, and a pinned agent that isn't running keeps its place.
 - Hovering a row that has sub-agents shows a tile with a chevron in place of the lead icon. The chevron points down when open and right when folded. Clicking the chevron folds or opens the sub-agents.
 - In a card, a folded sub-agent's count badge opens it. Open, a chevron shown on hover folds it.
@@ -153,14 +164,14 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - Opened nested agents stay open after a restart. A folded one holding the agent on screen is drawn as on screen.
 - Clicking a group header folds the group. A folded header shows its count and a right chevron. A folded space group also shows its most urgent status, unless that is idle.
 - The sort icon opens a 200×140px popup at the pointer with "Sort agents", Priority and Grouped by space. A check marks the current one. Until the person picks one, the list is grouped by space.
-- Priority puts Needs you first, then Done, Working and Idle. An agent with sub-agents takes the place of its most urgent one.
+- In Priority, an agent with sub-agents takes the place of its most urgent one.
 - Within a Priority section, the latest state change comes first, counting done as idle.
 - A sub-agent's error counts as blocked. A sub-agent's done counts as idle, because the parent reports the news.
 - Herdr's next and previous agent commands follow the list's order.
 
 ### Colors
 
-- Every agent gets a color automatically. A new agent takes the palette slot the fewest listed agents hold, ties going to the lower slot.
+- A new agent automatically takes the palette slot the fewest listed agents hold, ties going to the lower slot.
 - The color menu sets any of the 12 slots. The choice is kept on the terminal, so it follows the agent to every Herdr client.
 - A slot is a position, so an agent keeps its slot when the theme changes and takes that theme's color for it.
 - Slots 0 to 5 are the theme's `ansi4`, `ansi3`, `ansi2`, `ansi5`, `ansi1` and `ansi6`. These are the ANSI blue, yellow, green, magenta, red and cyan.
@@ -168,7 +179,7 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - Each added hue goes into the gap whose pieces would stay widest. A wide gap can take more than one, and a narrow gap none.
 - An added hue takes saturation and lightness interpolated between the two theme colors on either side of it.
 - The six added hues are interleaved in the slots, so neighboring slots differ.
-- The palette never uses the theme's black, white or greys, or its bright ansi colors.
+- The palette skips the theme's black, white, greys and bright ansi colors.
 
 ### The jumper
 
@@ -195,15 +206,15 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 - Clicking a space shows it. Dragging a space onto another on the same machine moves it there, with a 2px `accent` line marking the spot.
 - Right-clicking a space opens Herdr's own space menu.
 - Clicking "Spaces" folds the section to its 31px header, and the Agents list takes the height. Clicking again restores the height it had.
-- The + in the header makes a new space. The + on a machine header makes a new space on that machine.
+- Each header's + makes a new space, on that machine for a machine header.
 - The list moves a worktree's space under its main checkout automatically. A new space waits up to 1.5 seconds for its git summary, so a worktree appears in place.
 - The mod reads the git summary again when a space's folder changes and when a command or an agent's turn ends there.
 - It also reads it again when a machine comes back, and when a local repo's git folder changes.
-- While the window is in front, it reads each repo in view every 60 seconds. It skips spaces on a folded machine.
+- In the front window, it reads each repo in view every 60 seconds, skipping folded machines.
 - Clicking a machine header folds its spaces. The fold survives a restart.
-- When the shown space changes, or the list resizes, the list scrolls to keep that space in view.
+- The list scrolls to keep the shown space in view.
 - It reads git for at most six space folders at once.
-- The list of machines is read every 15 seconds.
+- It reads the machine list every 15 seconds.
 - Connect on a rebuilt machine removes that machine and adds it again with the same target. While it works the button says "Connecting…". An error replaces "rebuilt ·" and turns the button `blocked`.
 
 ### The sidebar
@@ -215,7 +226,7 @@ Each pane's 30px header is Herdr's own, plus a tag naming the Mac the pane's ter
 
 ## Built from
 
-The layout and its four mods are clones. The pane header mod records `cloned_from` version 0.1.21, the spaces mod 0.1.16, and the others 0.1.15.
+Four mods are clones; `coordinator-board` is new. The pane header mod records `cloned_from` version 0.1.21, the spaces mod 0.1.16, and the others 0.1.15.
 
 ### The layout
 
@@ -256,13 +267,14 @@ The agents mod picks its role from `props()`.
 - With `overlay` and neither menu prop, it draws the jumper.
 - With no `overlay`, it draws the list. Only the layout passes `tabBarBlock`.
 
+- `mods/coordinator-board/` draws the board. It isn't a clone, and the layout tree has no block for it: it opens as a tab from the top row or from the palette entry "Board".
+
 ### Shipped parts and added parts
 
 These come unchanged from Herdr's shipped mods.
 
-- The `agents` mod already pins with `terminal.pin` and draws the Pinned group.
-- The `agents` mod already nests sub-agents under the terminal their `parent` names, and has both sorts.
-- The `spaces` mod already nests worktrees, shows the branch and ahead/behind, and groups spaces by machine.
+- `agents` pins with `terminal.pin`, draws the Pinned group, nests sub-agents under their `parent` and has both sorts.
+- `spaces` nests worktrees, shows the branch and ahead/behind, and groups spaces by machine.
 
 This layout adds the rest.
 
@@ -271,6 +283,7 @@ This layout adds the rest.
 - In `spaces`, it adds the theme-colored gradient tile and folding the section.
 - In the top row, it removes Herdr's logo and name.
 - In pane headers, it adds the Mac tag.
+- It adds the board and its button.
 
 ### Herdr functions and commands
 
@@ -283,6 +296,8 @@ This layout adds the rest.
 
 ### Programs and files
 
+- The board reads `coordinator-board.json` in the app's home every 3 seconds while it shows, and never writes it.
+- Only on your click, it runs `gh pr view` when the Approve dialog opens and again on Approve, `git remote get-url origin` in the worker's folder on Approve, and `hc send <terminal> "approve #<pr>"` or, for an answer, `hc send <terminal> -- <text>`. To show a question without text, it runs `hc read <terminal>`. Links open with `xdg-open`, `open` or `explorer`.
 - The agents mod runs `hc label <terminal> herdr.color=<slot>` for each agent without a valid slot, and when a color is picked.
 - It runs `hc label <terminal> coordinator.tab-named=<id>` once a tab has the name a `coordinator.tab-request` asked for.
 - The spaces mod runs `git rev-parse --path-format=absolute --show-toplevel` and `git rev-parse --path-format=absolute --git-common-dir` through `exec`.
@@ -292,8 +307,8 @@ This layout adds the rest.
 - On Connect, it runs `hc machine rm <name> --json`. Then it runs `hc machine add` with the saved target, and with `--via`, `--name`, `--session` and `--temp` as that machine had them.
 - The spaces mod watches each local repo's git folder with `watchFolder`. That folder is outside the mod's own folder.
 - The pane header runs `scutil --get LocalHostName`, and `hostname -s` if that fails, through `exec` on each machine. It skips them during `herdr-app check`. It reads Herdr's `settings.json`, also during a check.
-- The four mods load icons from the shipped `workspace-chrome` mod's folder. The pane header also loads `split-right`, `split-down`, `zoom`, `unzoom` and `close` from the shipped `pane` mod's folder. No mod reads any other file.
-- The top row uses `fetch` for one GET of `https://raw.githubusercontent.com/petekp/coordinator/main/herdr/mods/coordinator-topbar/main.js`, a few kilobytes. It reads the number in the line `const LAYOUT_VERSION = <n>;` and compares it with its own.
+- The four mods load icons from the shipped `workspace-chrome` mod's folder. The pane header also loads `split-right`, `split-down`, `zoom`, `unzoom` and `close` from the shipped `pane` mod's folder. No mod reads any other file, apart from the board file.
+- The top row uses `fetch` for one GET of `https://raw.githubusercontent.com/jaroslawherod/coordinator/main/herdr/mods/coordinator-topbar/main.js`, a few kilobytes. It reads the number in the line `const LAYOUT_VERSION = <n>;` and compares it with its own.
   - It checks when the window starts, then every hour, and fetches only when the last good check is a day old. A last check dated in the future counts as a day old.
   - A failed check shows nothing: no network, a non-200 answer, or a file without that line. The next hourly tick tries again.
   - With `CHECK_FOR_UPDATES` set to `false`, it never fetches and never shows the dot.
@@ -301,11 +316,11 @@ This layout adds the rest.
 
 ### Labels and stored values
 
-- `herdr.pinned` is written by `terminal.pin`. The mod reads it as `pinned` in `agents()`.
+- `terminal.pin` writes `herdr.pinned`. The mod reads it as `pinned` in `agents()`.
 - `herdr.color` holds a slot from 0 to 11.
 - `coordinator.tab-request=<id>:<name>` asks the agents mod to name a tab. `tab-requests.js` has the rules.
 - `inbox.stop`, `inbox.needs-you`, `inbox.findings` and `inbox.prs` are written by the inbox plugin. The mod only reads them.
-- The shared keys `agents.sort`, `space.colors`, `sidebar.width` and `sidebar.collapsed` are the same ones Herdr's shipped mods use.
+- Herdr's shipped mods share the keys `agents.sort`, `space.colors`, `sidebar.width` and `sidebar.collapsed`.
 - The shared keys `agents.pinned.order`, `spaces.folded`, `spaces.weight`, `coordinator.latest` and `coordinator.machine-hosts` are new. `coordinator.machine-hosts` maps each machine name, `""` for this computer, to its host name. `agents.pinned.order` lists pinned addresses in the dragged order. `coordinator.latest` holds the newest version found on GitHub and when it was found, as `{ checkedAt, version }`.
 - The agents mod keeps `nested.open` in `localStorage`: the addresses of opened nested agents still live.
 - The agents mod keeps `changed` in `localStorage`. It holds each agent's last state and when it changed. It also keeps `pins`, the addresses of pins made before pins lived on the terminal, until each is moved to its terminal.
@@ -314,8 +329,9 @@ This layout adds the rest.
 ### Art
 
 - The icons are `mods/workspace-chrome/<name>.svg`. The names are `search`, `sidebar`, `pin`, `pin-off`, `clock`, `layers`, `check`, `chevron-down`, `chevron-right`, `branch`, `server`, `monitor`, `plus` and `spinner`. The pane header's buttons use `mods/pane/<name>.svg`: `split-right`, `split-down`, `zoom`, `unzoom` and `close`.
-- The layout's only art is `layouts/coordinator.png`, a 480×294px picture of the window for Herdr's settings. Copy it with the layout file.
-- Everything else uses theme tokens, apart from the inbox colors.
+- The board's icon is `mods/coordinator-board/board.svg`.
+- The layout's only other art is `layouts/coordinator.png`, a 480×294px picture of the window for Herdr's settings. Copy it with the layout file.
+- The rest uses theme tokens, apart from the inbox colors.
 
 ## Watch out
 
@@ -327,22 +343,23 @@ This layout adds the rest.
   - The `mod.open:coordinator-agents` action in `keys.json` must change.
   - `mod.clone` rewrites self-opening overlay names, but copying the folder does not.
 - Renaming the layout means renaming the `layout:coordinator` section in `keys.json` with it.
-- Renaming `coordinator-topbar` means changing the `mod` in its popup's `openOverlay` call too. The URL it fetches keeps the upstream name.
-- The fetched URL names the upstream repo, so a fork's copies compare against upstream, not the fork.
-- All four mods load their icons from `mods/workspace-chrome/`, the shipped mod's folder. They need that mod in place. The pane header also needs the shipped `mods/pane/`.
+- Renaming `coordinator-topbar` means changing the `mod` in its popup's `openOverlay` call too. The URL it fetches keeps the repo's folder name.
+- The fetched URL names `jaroslawherod/coordinator`, so another fork's copies compare against it.
+- The top row finds the board by the name `coordinator-board`, in `openBoard` and its icon path. Renaming the mod means changing both, and `NAME` in its `main.js`.
+- All four cloned mods load their icons from `mods/workspace-chrome/`, the shipped mod's folder. They need that mod in place. The pane header also needs the shipped `mods/pane/`.
 - The Mac table lives under the layout's name in `settings.json`. Renaming the layout means moving the table with it. Each Mac's Herdr reads its own `settings.json`, so give each the same table.
-- A host name changed in macOS Sharing settings needs a new table entry. The tag shows the old name until the next run.
+- A renamed Mac needs a new table entry, and its tag shows the old name until the next run.
 - Merging `keys.json` changes the person's keys, so the installing agent must tell them and ask first.
   - An edited `keys.json` counts as the person's own, so Herdr's new default shortcuts stop arriving on upgrade.
   - The `layout:` section overrides a Cmd-K the person bound in `global`.
   - A Cmd-K in their `terminal` section still wins over this one.
 - The color label is written from `render`. `pendingColors` holds each new slot until the label comes back on the terminal. Without it, every render would hand the same agent another slot.
 - A label outside 0 to 11, or not a whole number, counts as no color. The agent then gets a new slot.
-- The tile's letter is the space's initial, not the agent's. Two agents in one space have the same letter and differ only by color.
-- The inbox counts need the inbox plugin. Without it, rows show nothing after the name. Don't copy the plugin's Herdr panel into this layout: the plugin installs and updates it.
+- Two agents in one space share the tile's letter, the space's initial, and differ only by color.
+- Without the inbox plugin, rows show no counts. Don't copy the plugin's Herdr panel into this layout: the plugin installs and updates it.
 - The inbox colors follow `settings().dark`, dark unless it is `false`. They don't come from the theme.
 - `agents.sort` is shared with Herdr's own Agents list. Changing the sort in one changes it in the other. Until the person picks a sort, this list is grouped by space and Herdr's own list is in Priority order.
-- The jumper places its rows at fixed 30px offsets and scrolls them itself. The wheel moves the selection too. Otherwise the next frame would scroll the list back to the selected row.
+- The jumper scrolls its fixed 30px rows itself, and the wheel moves the selection too. Otherwise the next frame would scroll the list back to the selected row.
 - The spaces mod is the shipped 0.1.16 `spaces` mod with two changes: the gradient tile and the fold. On a newer Herdr, start from that version's `spaces` mod and make the same two changes.
 - The agents mod was cloned from 0.1.15 and carries the shipped 0.1.16 fixes. It also differs from the shipped `agents` mod on purpose.
   - The shipped mod shows the time since each agent's state changed and a fold chevron with a count. This build shows neither.
@@ -351,11 +368,12 @@ This layout adds the rest.
 
 ## Done when
 
-- `herdr-app check` passes on each of `mods/coordinator-agents`, `mods/coordinator-spaces`, `mods/coordinator-topbar` and `mods/coordinator-pane`.
-- With a second machine added, each terminal pane's header shows a tag for its Mac. With a table entry for a Mac's host name, its tag shows that entry's name and color.
-- With `LATEST_URL` serving a file holding `const LAYOUT_VERSION = 6;`, and `LATEST_KEY` set to an unused key like `coordinator.latest.test`, that key gets version 6, the dot shows, and Copy puts the update line on the clipboard. Serve with `python3 -m http.server`, and restore both constants afterward.
+- `herdr-app check` passes on each of `mods/coordinator-agents`, `mods/coordinator-spaces`, `mods/coordinator-topbar`, `mods/coordinator-pane` and `mods/coordinator-board`.
+- The top row's first button opens the Board tab, and a second click shows the same tab.
+- With a second machine added, each terminal pane's header tags its Mac. With a table entry for a Mac's host name, its tag shows that entry's name and color.
+- With `LATEST_URL` serving a file holding `const LAYOUT_VERSION = 7;`, and `LATEST_KEY` set to an unused key like `coordinator.latest.test`, that key gets version 7, the dot shows, and Copy puts the update line on the clipboard. Serve with `python3 -m http.server`, and restore both constants afterward.
 - `layout.switch {name: "coordinator"}` shows the layout, and `herdr-app status` lists no errors.
-- While the installed copy is current, the top row shows only the search and sidebar toggle buttons.
+- While the installed copy is current, the top row shows only the board, search and sidebar toggle buttons.
 - Right-clicking an agent and choosing Pin to the top moves it under Pinned. `hc get <terminal>` shows `herdr.pinned` in its labels.
 - Showing that agent's tab hides the tab bar. Showing another tab brings it back.
 - With two pinned agents, dragging one past the other swaps them, and the order holds after a restart.
@@ -370,12 +388,14 @@ This layout adds the rest.
 
 The version is `LAYOUT_VERSION` in `mods/coordinator-topbar/main.js`. It goes up by one in each change to this layout that should reach installed copies. To update an installed copy:
 
-1. Read the installed copy's `LAYOUT_VERSION`, and the one on the `main` branch of [petekp/coordinator](https://github.com/petekp/coordinator). Stop if they match. An installed copy without `LAYOUT_VERSION` was installed before version 1. Treat each of its files as edited in step 4.
-2. From a clone of the repo, run `git pull` in it. Otherwise clone the repo to a temporary folder.
-3. Find the files of the installed version: `git log -S"const LAYOUT_VERSION = <installed>;" --format=%H -- herdr/mods/coordinator-topbar/main.js`. The oldest commit it lists is that version.
-4. For each file the layout installed, apply the renames made at install to that version's file. Then compare it with the installed file.
-   - A file that matches is the person's unchanged copy. Replace it with the file from `main`, renamed the same way.
-   - A file that differs holds the person's edits. Show them the diff between the installed file and the new one, and ask before replacing it.
-   - Copy files that are new on `main`. Ask before removing a file that `main` no longer has.
-5. If `herdr/keys.json` changed between the two versions, merge it again as at install, and ask first.
-6. Run `herdr-app check` on each mod you changed. Tell the person what changed, from `git log` between the two versions.
+1. Read the installed copy's `LAYOUT_VERSION`, and the one on the `main` branch of [jaroslawherod/coordinator](https://github.com/jaroslawherod/coordinator). Stop if they match. A copy without it predates version 1: treat its files as edited.
+2. In a clone whose `origin` is that repo, run `git fetch`. Otherwise clone it to a temporary folder. Read new files from `origin/main`.
+3. Find the files of the installed version: `git log -S"const LAYOUT_VERSION = <installed>;" --format=%H origin/main -- herdr/mods/coordinator-topbar/main.js`. The oldest commit it lists is that version.
+4. Before changing anything, show the person `git log --oneline <that commit>..origin/main -- herdr`.
+5. For each file the layout installed, apply the renames made at install to that version's file. Then compare it with the installed file.
+   - For each new or changed `.js` or `.json` file, show the diff against the installed one (all of a new file) and get the person's yes before replacing or copying it, even over an unedited copy.
+   - Replace any other unchanged copy with the new file, renamed the same way, and copy new ones.
+   - A file that differs from its installed version holds the person's edits: say so.
+   - Ask before removing a file that `main` no longer has.
+6. If `herdr/keys.json` changed between the two versions, merge it again as at install, and ask first.
+7. Run `herdr-app check` on each mod you changed. Tell the person what changed.

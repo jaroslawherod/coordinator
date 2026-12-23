@@ -64,30 +64,17 @@ import fleet  # noqa: E402
 import slot_queue  # noqa: E402
 from background_tasks import is_working  # noqa: E402
 from fleet import CheckError  # noqa: E402
-from restart_screen import prompt_box_content  # noqa: E402
+from restart_screen import ACCOUNT_DIALOG_TITLE, shows_account_dialog, startup_screen  # noqa: E402
 from slot_queue import record  # noqa: E402
 
 SECONDS_TO_WAIT_FOR_A_SEND = 120
 SECONDS_FOR_A_DIALOG_TO_OPEN = 2
-ACCOUNT_DIALOG_TITLE = "This session belongs to another account"
-LINES_A_DIALOG_CAN_FILL = 30
 
 
 def described(member: dict) -> str:
     agent = member["agent"]
     placed_by = "labelled fleet.domain" if member["by_label"] else "notes name its session"
     return f"{agent.get('name') or '(unnamed)'} {agent['address']} [{member['task']}]  ({placed_by})"
-
-
-def shows_account_dialog(screen: str) -> bool:
-    """A line near the bottom starts with the account dialog's title, and there is no prompt box.
-
-    The dialog replaces the prompt box, so a transcript that quotes the title above the box is not the dialog.
-    The options and footer are worded differently across Claude Code versions.
-    """
-    bottom = [line.strip() for line in screen.splitlines() if line.strip()][-LINES_A_DIALOG_CAN_FILL:]
-    titled = any(line.startswith(ACCOUNT_DIALOG_TITLE) for line in bottom)
-    return titled and prompt_box_content(screen) is None
 
 
 def account_dialog_in(to: dict) -> str:
@@ -102,13 +89,22 @@ def account_dialog_in(to: dict) -> str:
             "and press enter. No keys were pressed for you")
 
 
+def startup_screen_in(to: dict) -> str:
+    """Where a trust or startup screen waits for the user, or "" when none does."""
+    shown = startup_screen(to.get("program"), fleet.read_screen(to["address"], 0))
+    if not shown:
+        return ""
+    return (f"{to.get('name') or to['address']} (terminal {to['address']}) shows its \"{shown}\" screen. The user "
+            "answers it in that tab. No keys were pressed for you")
+
+
 def sent(to: dict, text: str, entry: dict) -> int:
     """Send the allowed message unless the account dialog is open, print what hc printed, and log whether it arrived."""
-    dialog = account_dialog_in(to)
+    dialog = account_dialog_in(to) or startup_screen_in(to)
     if dialog:
         failure = f"NOT SENT, {dialog}"
     else:
-        printed, send_failure = fleet.send(to["address"], text, SECONDS_TO_WAIT_FOR_A_SEND)
+        printed, send_failure = fleet.send(to["address"], text, SECONDS_TO_WAIT_FOR_A_SEND, to.get("status"))
         if printed:
             print(printed)
         failure = f"NOT SENT, {send_failure}" if send_failure else ""

@@ -9,7 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import config  # noqa: E402
 import fleet  # noqa: E402
-from restart_screen import READY  # noqa: E402
+from restart_screen import READY, dialog_on_screen  # noqa: E402
 
 
 def ask_text(reason: str, inbox_enabled: bool = True) -> str:
@@ -38,8 +38,12 @@ def ask_coordinators(domains: list[str], running: dict[str, dict], reason: str) 
             print(f"{domain}: no coordinator running")
             continue
         inbox_enabled = config.effective_config(domain)["inbox"] != "off"
+        dialog = dialog_on_screen(agent.get("program"), fleet.read_screen(agent["address"], 0))
+        if dialog:
+            print(f"{domain}: not asked: terminal {agent['address']} shows \"{dialog}\", which the user answers")
+            continue
         try:
-            sent = subprocess.run(["hc", "send", agent["address"], ask_text(reason, inbox_enabled)], capture_output=True,
+            sent = subprocess.run(["hc", "send", *fleet.if_still(agent.get("status")), agent["address"], ask_text(reason, inbox_enabled)], capture_output=True,
                                   text=True, timeout=fleet.SEND_TIMEOUT_SECONDS)
         except subprocess.TimeoutExpired:
             print(f"{domain}: not asked: hc send did not finish within {fleet.SEND_TIMEOUT_SECONDS} seconds")

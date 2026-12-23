@@ -17,7 +17,7 @@ GIT_TIMEOUT_SECONDS = 60
 
 def git(cwd: str, *args: str) -> str | None:
     try:
-        proc = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS)
+        proc = subprocess.run(["git", "-c", "core.fsmonitor=false", "-C", cwd, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS)
     except (OSError, subprocess.TimeoutExpired):
         return None
     return proc.stdout.strip() if proc.returncode == 0 else None

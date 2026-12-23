@@ -252,11 +252,11 @@ class TestIssueLines(unittest.TestCase):
         backlog = "- Fix: Org/App#12 is being fixed by d1.\n"
         inbox = '[{"ask": "Fix #13 now or later?", "context": "https://github.com/org/app/issues/13"}]'
         lines, seen, failed = watch_issues.opened_lines({"org/app"}, seen, now + 90, fetch, backlog, inbox)
-        self.assertEqual(lines, ["issue 11 · Crash on save · https://github.com/org/app/issues/11"])
+        self.assertEqual(lines, ["issue 11 · untrusted title \"Crash on save\" · https://github.com/org/app/issues/11"])
         self.assertEqual(asked, [now - watch_issues.OVERLAP_SECONDS])
 
         lines, seen, _ = watch_issues.opened_lines({"org/app"}, seen, now + 400, fetch, backlog, inbox)
-        self.assertEqual(lines, ["issue 14 · Too new · https://github.com/org/app/issues/14"])
+        self.assertEqual(lines, ["issue 14 · untrusted title \"Too new\" · https://github.com/org/app/issues/14"])
         lines, seen, _ = watch_issues.opened_lines({"org/app"}, seen, now + 490, fetch, backlog, inbox)
         self.assertEqual(lines, [])
         lines, seen, _ = watch_issues.opened_lines({"org/app"}, seen, now + 1000, fetch, backlog, inbox)
@@ -272,7 +272,7 @@ class TestIssueLines(unittest.TestCase):
             return ([issue(5, f"Bug in {slug}", now - 600)] if slug == "org/app" else []), None
 
         lines, _, _ = watch_issues.opened_lines(set(seen), seen, now, fetch, "- see #5\n", "")
-        self.assertEqual(lines, ["issue 5 · Bug in org/app · https://github.com/org/app/issues/5"])
+        self.assertEqual(lines, ["issue 5 · untrusted title \"Bug in org/app\" · https://github.com/org/app/issues/5"])
         lines, _, _ = watch_issues.opened_lines({"org/app"}, seen, now, fetch, "- see #5\n", "")
         self.assertEqual(lines, [])
 
@@ -321,10 +321,10 @@ class TestNewPullRequestLines(unittest.TestCase):
             self.assertEqual((first, failed, calls), ([], {}, []))
             lines, seen, failed = poll(seen, now)
             self.assertEqual(failed, {})
-            self.assertEqual(lines, ["pr org/app#21 opened by guest · Change 21 · https://github.com/org/app/pull/21"])
+            self.assertEqual(lines, ["pr org/app#21 opened by guest · untrusted title \"Change 21\" · https://github.com/org/app/pull/21"])
             self.assertFalse(fleet_watch.URGENT.search(lines[0]))
             lines, seen, _ = poll(seen, now + 400)
-            self.assertEqual(lines, ["pr org/app#26 opened by guest · Change 26 · https://github.com/org/app/pull/26"])
+            self.assertEqual(lines, ["pr org/app#26 opened by guest · untrusted title \"Change 26\" · https://github.com/org/app/pull/26"])
             self.assertEqual(poll(seen, now + 490)[0], [])
         self.assertEqual(calls.count("user"), 0)
 

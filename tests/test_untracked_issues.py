@@ -66,8 +66,8 @@ class TestUntrackedIssues(unittest.TestCase):
         ]), self.save("lib", [issue(1, "Adjacent repo issue", "2026-12-01T00:00:00Z")]))
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         section = result.stdout.split("Open issues that no notes name (2)\n")[1].splitlines()
-        self.assertRegex(section[0], r"^\s+10d  \[org/app#7\]\(.+/issues/7\)  Older and untracked$")
-        self.assertRegex(section[1], r"^\s+2d  \[org/app#19\]\(.+/issues/19\)  Vignette crash$")
+        self.assertRegex(section[0], r'^\s+10d  \[org/app#7\]\(.+/issues/7\)  untrusted title "Older and untracked"$')
+        self.assertRegex(section[1], r'^\s+2d  \[org/app#19\]\(.+/issues/19\)  untrusted title "Vignette crash"$')
         self.assertNotIn("Adjacent repo issue", result.stdout)
         self.assertNotIn("Tracked", result.stdout)
 
@@ -156,8 +156,8 @@ class TestUntrackedIssues(unittest.TestCase):
         result = self.status(
             self.save("app", [issue(1, "App issue", "2026-12-03T00:00:00Z")]),
             self.save("lib", [issue(1, "Lib old", "2026-12-01T00:00:00.500Z"), issue(2, "Lib tracked", "2026-12-02T00:00:00Z")]))
-        titles = [line.split("  ")[-1] for line in result.stdout.splitlines() if line.endswith(("App issue", "Lib old"))]
-        self.assertEqual(titles, ["Lib old", "App issue"])
+        titles = [line.split("  ")[-1] for line in result.stdout.splitlines() if line.endswith(("App issue\"", "Lib old\""))]
+        self.assertEqual(titles, ['untrusted title "Lib old"', 'untrusted title "App issue"'])
         self.assertNotIn("Lib tracked", result.stdout)
 
     def test_after_compaction_reads_no_issues(self):

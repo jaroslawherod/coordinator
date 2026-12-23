@@ -70,6 +70,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import shlex
 import subprocess
 import sys
 import uuid
@@ -82,21 +83,12 @@ import fleet  # noqa: E402
 import live_without_status  # noqa: E402
 from brief_additions import add_report_section, add_shell_commands_line  # noqa: E402
 from fleet import CheckError  # noqa: E402
-from restart_screen import TRUST_SCREEN_MARKERS  # noqa: E402
+from restart_screen import CODEX_TRUST_MARKER, CODEX_WAITING_SCREENS, TRUST_SCREEN_MARKERS, prompt_box_content  # noqa: E402
+from untrusted import read_plain, unsafe_file  # noqa: E402
 
 CLAUDE_CODE_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 CLAUDE_CODE_MODELS = ("sonnet", "opus", "fable")
 WAITS_ON_THE_USER = 3
-# Text that only Codex's blocking startup screens show, mapped to each screen's title. The titles themselves also
-# appear in lines a running Codex shows, such as its update banner and its "hooks need review" warning.
-CODEX_WAITING_SCREENS = {
-    "Continue only if you trust these files": "Trust this folder?",
-    "Trust all and continue": "Hooks need review",
-    "Skip until next version": "Update available!",
-    "Update now (runs": "Update available!",
-}
-
-
 CLAUDE_CODE_TRUST_SCREEN = "Quick safety check"
 CLAUDE_CODE_WAITING_SCREENS = {marker: CLAUDE_CODE_TRUST_SCREEN for marker in TRUST_SCREEN_MARKERS}
 WAITING_SCREENS = {fleet.CLAUDE: CLAUDE_CODE_WAITING_SCREENS, fleet.CODEX: CODEX_WAITING_SCREENS}
@@ -125,15 +117,25 @@ def screen_without_quoted_text(screen: str, quoted: list[str]) -> str:
 
 
 def waiting_screen(agent: str, screen: str, quoted: list[str] | None = None) -> str:
-    """The title of the screen that stops Claude Code or Codex before it starts and waits for the user, or ""."""
+    """The title of the screen that stops Claude Code or Codex before it starts and waits for the user, or "".
+
+    A trust dialog counts even when the brief holds its words. Claude Code's replaces the prompt box, so a screen
+    with a box is a running session that printed them.
+    """
+    if agent == fleet.CLAUDE:
+        if quoted and prompt_box_content(screen) is not None:
+            return ""
+        quoted = []
+    elif CODEX_TRUST_MARKER.lower() in collapsed(screen):
+        return CODEX_WAITING_SCREENS[CODEX_TRUST_MARKER]
     shown = collapsed(screen_without_quoted_text(screen, quoted or []))
     return next((title for text, title in WAITING_SCREENS[agent].items() if text.lower() in shown), "")
 
 
 def text_of(path: str | None) -> str:
     try:
-        return Path(path).read_text() if path else ""
-    except OSError:
+        return read_plain(path) if path else ""
+    except (OSError, UnicodeDecodeError):
         return ""
 
 
@@ -158,6 +160,17 @@ def keep_scratch_out_of_git(cwd: str) -> bool:
     existing = exclude.read_text() if exclude.is_file() else ""
     exclude.write_text(existing + ("" if existing.endswith("\n") or not existing else "\n") + ".scratch/\n")
     return True
+
+
+def check_brief(brief: str) -> None:
+    """Refuse a brief that is a link or a special file, too large, or tracked outside the briefs folder."""
+    real = os.path.realpath(brief)
+    if not os.path.lexists(brief):
+        raise CheckError(f"no brief at {brief}")
+    in_briefs = real.startswith(os.path.realpath(fleet.BRIEFS_DIR) + os.sep)
+    refused = unsafe_file(brief, check_tracked=not in_briefs)
+    if refused:
+        raise CheckError(f"the brief at {brief} is not used: {refused}")
 
 
 def main() -> int:
@@ -201,12 +214,12 @@ def main() -> int:
         brief = os.path.realpath(os.path.expanduser(args.brief)) if args.brief else None
         if not os.path.isdir(cwd):
             raise CheckError(f"no folder at {cwd}")
-        if brief and not os.path.isfile(brief):
-            raise CheckError(f"no brief at {brief}")
+        if brief:
+            check_brief(os.path.abspath(os.path.expanduser(args.brief)))
         if not args.resume and not args.in_main_checkout and main_checkout(cwd):
             raise CheckError(
                 f"{cwd} is inside a repo's main checkout. A delegate works in a linked worktree of its own: create "
-                f"one with `git -C {cwd} worktree add <parent>/worktrees/<repo>/<name> -b <branch> <base>` and pass "
+                f"one with `git -C {shlex.quote(cwd)} worktree add <parent>/worktrees/<repo>/<name> -b <branch> <base>` and pass "
                 "it as --cwd. A domain that works in this shared checkout on purpose passes --in-main-checkout")
         if keep_scratch_out_of_git(cwd):
             print(f"Git did not ignore .scratch/ in {cwd}, so it was added to the repo's info/exclude")

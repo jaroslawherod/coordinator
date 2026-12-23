@@ -31,6 +31,7 @@ deletes the named ones and prints each one's hash.
 """
 import argparse
 import os
+import shlex
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -43,9 +44,10 @@ from improvements import improvements_line  # noqa: E402
 from diskuse import scratch_rows, simulator_rows, size_mb  # noqa: E402
 from mainsync import fast_forward_row  # noqa: E402
 from parking import park_ignored, split_build_output, unpark  # noqa: E402
-from prs import branch_prs, is_ancestor, merged_heads, pr_summary, pull_requests, run  # noqa: E402
+from prs import GIT, branch_prs, is_ancestor, merged_heads, pr_summary, pull_requests, run  # noqa: E402
 from live_sessions import live_agent_over, live_sessions, process_parents  # noqa: E402
 from worktree_match import is_deleted_coordinator_worktree  # noqa: E402
+from untrusted import one_line  # noqa: E402
 
 APP_WORKTREE_ROOTS = (
     os.path.expanduser("~/.codex/worktrees/"),
@@ -57,6 +59,12 @@ SELF_EXITING = {"caffeinate"}
 
 def git(repo, *args):
     return run("git", "-C", repo, *args)
+
+
+def common_dir(path):
+    """The git folder path's checkout uses. A worktree's .git file can be rewritten to name another."""
+    out = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    return os.path.realpath(out.strip()) if out else None
 
 
 def default_bases(repo, extra):
@@ -150,13 +158,15 @@ def worktree_rows(repo, bases, prs, sessions, procs, sizes, keep):
         )
     landed = list(landed_branches(repo, bases, prs, {b for _, b in listed}))
     if landed:
-        yield "SAFE", f"{len(landed)} landed branches in {repo} · list them: sweep.py prune-branches {repo} --list"
+        yield "SAFE", f"{len(landed)} landed branches in {repo} · list them: sweep.py prune-branches {shlex.quote(repo)} --list"
 
 
 def worktree_row(repo, path, branch, bases, prs, sessions, procs, sizes, keep):
     pr_state, pr_label = pr_summary(branch_prs(repo, branch, prs))
-    dirty = dirty_files(path)
-    unsaved = unsaved_commits(path, bases, merged_heads(path, branch, prs))
+    own_git = common_dir(path)
+    foreign = own_git is not None and own_git != common_dir(repo)
+    dirty = None if foreign else dirty_files(path)
+    unsaved = None if foreign else unsaved_commits(path, bases, merged_heads(path, branch, prs))
     git_failed = dirty is None or unsaved is None
     real = os.path.realpath(path)
     here = [s for s in sessions if inside(s["cwd"], real)]
@@ -191,17 +201,19 @@ def worktree_row(repo, path, branch, bases, prs, sessions, procs, sizes, keep):
     if landed and not pr_state:
         notes.append("merged into base")
     if git_failed:
-        notes.append("git status or git log failed here")
+        notes.append("its git folder is not this repo's, so git did not run there" if foreign
+                     else "git status or git log failed here")
     if dirty:
         notes.append(f"{len(dirty)} uncommitted")
     if unsaved:
         notes.append(f"{unsaved} commits on no remote or base")
     for s in here:
-        notes.append(f"session {s['name']} in \"{s['tab']}\"" + (f" inbox: {s['inbox']}" if s["inbox"] else ""))
+        notes.append(f"session {one_line(s['name'])} in \"{one_line(s['tab'])}\""
+                     + (f" inbox: {one_line(s['inbox'])}" if s["inbox"] else ""))
     if pids and not here:
         notes.append("processes: " + "; ".join(pids[:4]))
     size = f"{size_mb(path):>6}M " if sizes and verdict != "KEEP" else ""
-    return verdict, f"{size}worktree {path} [{branch or 'detached'}] " + " · ".join(notes)
+    return verdict, f"{size}worktree {shlex.quote(path)} [{shlex.quote(branch or 'detached')}] " + " · ".join(notes)
 
 
 def landed_branches(repo, bases, prs, checked_out):
@@ -310,12 +322,15 @@ def parking_branch(repo, worktree):
 
 def remove(args):
     path = os.path.realpath(os.path.expanduser(args.worktree))
-    repo = git(path, "rev-parse", "--path-format=absolute", "--git-common-dir")
-    if not repo:
+    common = common_dir(path)
+    if not common:
         return refuse(f"{path} is not a git worktree")
-    repo = os.path.dirname(repo.strip())
+    repo = os.path.dirname(common)
     if os.path.realpath(path) == os.path.realpath(repo):
         return refuse(f"{path} is the main checkout")
+    listed_here = any(os.path.realpath(p) == path for p, _ in worktrees(repo))
+    if inside(common, path) or not listed_here:
+        return refuse(f"{path} names a git folder that does not list it as a worktree, or one inside it")
     branch = (git(path, "symbolic-ref", "--short", "-q", "HEAD") or "").strip()
     bases = default_bases(repo, args.base)
     prs = (pull_requests(repo) or {}) if (branch and not args.park) else {}
@@ -360,9 +375,9 @@ def remove(args):
         if created_branch:
             git(repo, "branch", "-D", created_branch)
         return refuse(f"could not park ignored files: {error}")
-    cmd = ["git", "-C", repo, "worktree", "remove", path]
+    cmd = [*GIT, "-C", repo, "worktree", "remove", path]
     if discard:
-        cmd.insert(5, "--force")
+        cmd.insert(cmd.index("remove") + 1, "--force")
     if subprocess.run(cmd).returncode != 0:
         if parked:
             unpark(parked, moves)
@@ -384,7 +399,7 @@ def remove(args):
         sha = (git(repo, "rev-parse", "--short", branch) or "").strip()
         pr_state, _ = pr_summary(branch_prs(repo, branch, prs))
         flag = "-D" if pr_state == "MERGED" else "-d"
-        if subprocess.run(["git", "-C", repo, "branch", flag, branch]).returncode == 0:
+        if subprocess.run([*GIT, "-C", repo, "branch", flag, branch]).returncode == 0:
             print(f"deleted branch {branch} {sha}")
         else:
             print(f"kept branch {branch} {sha}: not merged into a base")
@@ -397,12 +412,12 @@ def prune_branches(args):
     prs = pull_requests(repo) or {}
     for branch, sha, pr_state in landed_branches(repo, bases, prs, checked_out_branches(repo)):
         if args.list:
-            print(f"{branch} {sha} {'PR merged' if pr_state == 'MERGED' else 'merged into base'}")
+            print(f"{shlex.quote(branch)} {sha} {'PR merged' if pr_state == 'MERGED' else 'merged into base'}")
             continue
         if branch not in args.branches:
             continue
         flag = "-D" if pr_state == "MERGED" else "-d"
-        if subprocess.run(["git", "-C", repo, "branch", flag, branch], capture_output=True).returncode == 0:
+        if subprocess.run([*GIT, "-C", repo, "branch", flag, branch], capture_output=True).returncode == 0:
             print(f"deleted branch {branch} {sha}")
         else:
             print(f"kept branch {branch} {sha}: git refused")

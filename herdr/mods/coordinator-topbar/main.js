@@ -1,19 +1,19 @@
-// The sidebar's top row without Herdr's logo and name: search and the sidebar toggle.
-// The icons are the shipped workspace-chrome mod's.
+// The sidebar's top row without Herdr's logo and name: the board, search and the sidebar toggle.
+// The board's icon is coordinator-board's, the others are the shipped workspace-chrome mod's.
 // Once a day it reads LAYOUT_VERSION from the layout's main branch. When that is newer, a dot left
 // of search opens a popup with the line to paste to an agent.
 
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, run, window, shared, setShared, layout, checking, props, openOverlay, closeOverlay } from "herdr";
+import { theme, run, panes, window, shared, setShared, layout, checking, props, openOverlay, closeOverlay } from "herdr";
 
 // One more in each pull request that changes the layout for people who have it installed.
 // Keep "const LAYOUT_VERSION = <n>;" at the start of its line: installs read it there on GitHub,
 // and RECIPE.md's "Updating" searches git history for that text.
-const LAYOUT_VERSION = 5;
+const LAYOUT_VERSION = 6;
 // false: never contact GitHub and never show that an update exists.
 const CHECK_FOR_UPDATES = true;
-const LATEST_URL = "https://raw.githubusercontent.com/petekp/coordinator/main/herdr/mods/coordinator-topbar/main.js";
+const LATEST_URL = "https://raw.githubusercontent.com/jaroslawherod/coordinator/main/herdr/mods/coordinator-topbar/main.js";
 const LATEST_KEY = "coordinator.latest";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -56,7 +56,14 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
-const UPDATE_PROMPT = "Update the Coordinator layout from herdr.dev/layouts/petekp/coordinator--herdr";
+// One board tab: show the open one rather than start another.
+function openBoard() {
+  const open = panes().find((p) => p.mod === "coordinator-board");
+  if (open) run("pane.focus", { pane: open.pane });
+  else run("tab.new", { mod: "coordinator-board", name: "Board" });
+}
+
+const UPDATE_PROMPT = "Update the Coordinator layout from https://github.com/jaroslawherod/coordinator/tree/main/herdr";
 const openUpdatePopup = () => openOverlay({ mod: "coordinator-topbar", kind: "popup", at: "pointer", width: 340, height: 206, props: { updatePopup: true } });
 
 function updatePopup(t) {
@@ -96,6 +103,7 @@ export default class Topbar extends View {
       .when(!collapsed, el => el.child(div().flex_1()))
       // On the rail the marker waits until the sidebar is widened.
       .when(!collapsed && isUpdateAvailable(), el => el.child(updateMarker(t)))
+      .when(!collapsed, el => el.child(this.button("board", svg("mods/coordinator-board/board.svg").size(15), openBoard)))
       .when(!collapsed, el => el.child(this.button("search", svg("mods/workspace-chrome/search.svg").size(15), () => run("mod.open", { name: "picker" }))))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
       .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/workspace-chrome/sidebar.svg").size(15), toggleSidebar)));

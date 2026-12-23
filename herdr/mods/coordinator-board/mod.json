@@ -1,0 +1,6 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Board", "command": "tab.new", "args": { "mod": "coordinator-board", "name": "Board" }, "words": "coordinator kanban agents issues" }
+  ]
+}

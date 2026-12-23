@@ -5,6 +5,7 @@ sweep.py removes worktrees with these; nothing here deletes a parked folder.
 import os
 import re
 import shutil
+import subprocess
 import time
 
 PARKED_AT = ".parked-at"
@@ -51,13 +52,43 @@ def split_build_output(worktree, rel, park, drop):
         split_build_output(worktree, f"{rel}/{name}", park, drop)
 
 
+def keep_scratch_out_of_git(repo):
+    """Parked files were ignored in their worktree, so Git must not pick them up in the main checkout."""
+    git = ["git", "-c", "core.fsmonitor=false", "-C", repo]
+    ignored = subprocess.run([*git, "check-ignore", "-q", ".scratch/parked"], capture_output=True).returncode
+    if ignored != 1:
+        return
+    common = subprocess.run([*git, "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            capture_output=True, text=True).stdout.strip()
+    if not common:
+        raise OSError(f"cannot find {repo}'s git folder, so .scratch/ cannot be ignored")
+    exclude = os.path.join(common, "info", "exclude")
+    os.makedirs(os.path.dirname(exclude), exist_ok=True)
+    existing = ""
+    if os.path.isfile(exclude):
+        with open(exclude) as f:
+            existing = f.read()
+    with open(exclude, "a") as f:
+        f.write(("" if existing.endswith("\n") or not existing else "\n") + ".scratch/\n")
+
+
+def private_folder(path):
+    if os.path.islink(path):
+        raise OSError(f"{path} is a symlink, so nothing is parked there")
+    os.makedirs(path, mode=0o700, exist_ok=True)
+
+
 def park_ignored(worktree, repo, paths):
     """Moves each path to the same place under parked/<worktree name>, and
     returns the folder and the moves, or moves them back and raises."""
-    parked = os.path.join(repo, ".scratch", "parked")
-    os.makedirs(parked, exist_ok=True)
+    scratch = os.path.join(repo, ".scratch")
+    parked = os.path.join(scratch, "parked")
+    private_folder(scratch)
+    private_folder(parked)
+    os.chmod(parked, 0o700)
+    keep_scratch_out_of_git(repo)
     destination = os.path.join(parked, os.path.basename(worktree))
-    if os.path.exists(destination):
+    if os.path.lexists(destination):
         destination += time.strftime("-%Y%m%d-%H%M%S")
     moves = []
     try:
@@ -67,6 +98,8 @@ def park_ignored(worktree, repo, paths):
             os.makedirs(os.path.dirname(target), exist_ok=True)
             shutil.move(source, target)
             moves.append((source, target))
+        private_folder(destination)
+        os.chmod(destination, 0o700)
         mark_parked(destination)
     except OSError as error:
         try:

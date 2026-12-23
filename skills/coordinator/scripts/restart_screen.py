@@ -45,6 +45,48 @@ def trust_screen_message(address: str, tab: str | None) -> str:
             "Nothing was typed: the user answers it in that tab, and the session starts after that")
 
 
+# Text that only Codex's blocking startup screens show, mapped to each screen's title. The titles themselves also
+# appear in lines a running Codex shows, such as its update banner and its "hooks need review" warning.
+CODEX_TRUST_MARKER = "Continue only if you trust these files"
+CODEX_WAITING_SCREENS = {
+    CODEX_TRUST_MARKER: "Trust this folder?",
+    "Trust all and continue": "Hooks need review",
+    "Skip until next version": "Update available!",
+    "Update now (runs": "Update available!",
+}
+ACCOUNT_DIALOG_TITLE = "This session belongs to another account"
+LINES_A_DIALOG_CAN_FILL = 30
+
+
+def shows_account_dialog(screen: str) -> bool:
+    """A line near the bottom starts with the account dialog's title, and there is no prompt box.
+
+    The dialog replaces the prompt box, so a transcript that quotes the title above the box is not the dialog.
+    The options and footer are worded differently across Claude Code versions.
+    """
+    bottom = [line.strip() for line in screen.splitlines() if line.strip()][-LINES_A_DIALOG_CAN_FILL:]
+    titled = any(line.startswith(ACCOUNT_DIALOG_TITLE) for line in bottom)
+    return titled and prompt_box_content(screen) is None
+
+
+def startup_screen(program: str | None, screen: str) -> str:
+    """The name of the trust or startup screen that typed text and Enter would answer, or "".
+
+    Claude Code's replaces its prompt box, so a screen with a box is a running session that quotes it.
+    """
+    if program == "codex":
+        shown = " ".join(screen.lower().split())
+        return next((title for text, title in CODEX_WAITING_SCREENS.items() if text.lower() in shown), "")
+    return "trust folder" if prompt_box_content(screen) is None and shows_trust_screen(screen) else ""
+
+
+def dialog_on_screen(program: str | None, screen: str) -> str:
+    """The name of the dialog a send would answer, or ""."""
+    if program != "codex" and shows_account_dialog(screen):
+        return ACCOUNT_DIALOG_TITLE
+    return startup_screen(program, screen)
+
+
 def is_rule_line(line: str) -> bool:
     return line.startswith("─" * 10)
 

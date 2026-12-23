@@ -13,6 +13,7 @@ from __future__ import annotations
 import datetime as dt
 
 from fleet import CheckError, age, parse_time
+from untrusted import one_line, quoted_title
 from watch_issues import named_in
 from watch_prs import run_json
 
@@ -57,7 +58,7 @@ def untracked_issues(slugs: list[str], notes_text: str, read) -> tuple[list[dict
         try:
             issues, note = read(slug)
             found += [
-                dict(repo=slug, number=issue["number"], title=" ".join(str(issue["title"]).split()), url=issue.get("url"),
+                dict(repo=slug, number=issue["number"], title=one_line(issue["title"]), url=issue.get("url"),
                      created_at=issue["createdAt"], created=parse_time(issue["createdAt"]))
                 for issue in issues
                 if not named_in(notes_text, slug, issue, needs_link)
@@ -82,7 +83,7 @@ def lines(state: dict, now: dt.datetime) -> list[str]:
         out += ["", f"Open issues that no notes name ({len(issues)})"]
         for issue in issues[:MOST_SHOWN]:
             link = f"[{issue['repo']}#{issue['number']}]({issue['url']})" if issue["url"] else f"{issue['repo']}#{issue['number']}"
-            out.append(f"  {age(parse_time(issue['created_at']), now):>4}  {link}  {issue['title'][:70]}")
+            out.append(f"  {age(parse_time(issue['created_at']), now):>4}  {link}  {quoted_title(issue['title'][:70])}")
         if len(issues) > MOST_SHOWN:
             out.append(f"  and {len(issues) - MOST_SHOWN} newer: fleet_status.py {state['domain']} --json lists them all")
     for reason in failed:

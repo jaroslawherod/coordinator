@@ -8,6 +8,7 @@ import re
 
 import fleet
 import inbox_state
+import untrusted
 from watch_domain import named
 
 UNKNOWN_SECONDS = 300
@@ -64,9 +65,16 @@ def report_mtime(cwd, name, cwd_is_shared, brief=None):
         candidates.append(os.path.join(cwd, ".scratch", "REPORT.md"))
     candidates.append(os.path.join(fleet.BRIEFS_DIR, name, "REPORT.md"))
     for path in candidates:
-        if os.path.exists(path):
-            return path, os.path.getmtime(path)
+        if os.path.lexists(path):
+            return path, os.lstat(path).st_mtime
     return None, None
+
+
+def report_refusal(path):
+    """Why a report must not be read, or "". The briefs folder sits with the notes, which Git may track."""
+    briefs = os.path.realpath(fleet.BRIEFS_DIR)
+    in_briefs = os.path.realpath(os.path.dirname(path)).startswith(briefs + os.sep)
+    return untrusted.unsafe_file(path, check_tracked=not in_briefs)
 
 
 def indent_of(line):
@@ -140,8 +148,9 @@ def report_entries(path):
     their sub-headings, by the heading's title in lower case. An entry that only says there are none, such
     as "None.", is left out. None when the report cannot be read."""
     try:
-        with open(path) as report:
-            text = report.read()
+        if report_refusal(path):
+            return None
+        text = untrusted.read_plain(path)
     except (OSError, TypeError, UnicodeDecodeError):
         return None
     titles = {title for title, _, _ in REPORT_HEADINGS}
@@ -151,7 +160,7 @@ def report_entries(path):
     for number, line in outside:
         if marker_entry and line.strip():
             if indent_of(line):
-                entries[current].append(marker_entry)
+                entries[current].append(untrusted.one_line(marker_entry))
             marker_entry = None
         if number in headings:
             level, title = headings[number]
@@ -167,13 +176,16 @@ def report_entries(path):
             if words.strip(" .,:;!*_").lower() in NO_ENTRY_WORDS:
                 marker_entry = words
             else:
-                entries[current].append(words)
+                entries[current].append(untrusted.one_line(words))
     return entries
 
 
 def report_counts(path):
     """The number of list entries under each of the report's fixed headings, as in "2 questions, 0 issues",
     or None when it has none of them."""
+    refused = path and report_refusal(path)
+    if refused:
+        return f"not read, {refused}: do not open it"
     entries = report_entries(path)
     if not entries:
         return None
@@ -213,7 +225,7 @@ def agent_snapshot(names, agents, seen, clock, ended=(), saved_inbox=None, inbox
         status = a["status"]
         has_worked = bool(was.get("worked", "status" in was)) or status == "working" or bool(a["turn"])
         turn_ended = status in SETTLED and (a["turn"] != was.get("turns") or was.get("status") not in SETTLED)
-        still_running = a.get("still_running") or ""
+        still_running = untrusted.one_line(a.get("still_running") or "")
         if turn_ended or "responded" not in was:
             responded, compacted = transcript_marks(a)
         else:
@@ -250,7 +262,7 @@ def agent_snapshot(names, agents, seen, clock, ended=(), saved_inbox=None, inbox
             "idle_unworked_since": idle_unworked_since,
             "idle_unworked_stuck": idle_unworked_too_long,
             "asks": a["inbox_asks"] if inbox_enabled else 0,
-            "inbox": f"{a['inbox_asks']} · {a['inbox_status']}" if inbox_enabled else "",
+            "inbox": f"{a['inbox_asks']} · {untrusted.one_line(a['inbox_status'])}" if inbox_enabled else "",
             "report": path,
             "report_beside_brief": bool(brief) and path == report_beside(brief),
             "report_mtime": mtime,

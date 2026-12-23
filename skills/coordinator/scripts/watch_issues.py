@@ -23,6 +23,7 @@ import re
 
 import fleet
 import inbox_state
+from untrusted import quoted_title
 from watch_prs import run_json
 
 ADJACENT_LINE = re.compile(r"^\s*(?:[-*+]\s+)?(?:\*\*|__)?Adjacent\b", re.MULTILINE)
@@ -106,8 +107,8 @@ def named_in(text, slug, item, needs_link):
 
 def event_line(slug, item):
     if "opened_by" in item:
-        return f"pr {slug}#{item['number']} opened by {item['opened_by']} · {item['title']} · {item['url']}"
-    return f"issue {item['number']} · {item['title']} · {item['url']}"
+        return f"pr {slug}#{item['number']} opened by {item['opened_by']} · {quoted_title(item['title'])} · {item['url']}"
+    return f"issue {item['number']} · {quoted_title(item['title'])} · {item['url']}"
 
 
 def opened_lines(slugs, seen, now, fetch, backlog_text, inbox_text):

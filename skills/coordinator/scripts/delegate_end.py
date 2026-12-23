@@ -54,6 +54,8 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -68,6 +70,7 @@ import watch_domain  # noqa: E402
 from background_tasks import is_working  # noqa: E402
 from delegate_resume import Refused, resume  # noqa: E402
 from fleet import CheckError, age  # noqa: E402
+from untrusted import one_line  # noqa: E402
 
 THIS_SCRIPT = f"{fleet.SCRIPTS}/delegate_end.py"
 
@@ -132,7 +135,7 @@ def list_idle(herd: fleet.Fleet, domain: str, now: dt.datetime) -> int:
     print(f"Quiet for {_idle_phrase(idle_hours)} or more: {len(rows)} of your delegates. End each with:")
     for since, name, task, held in sorted(rows):
         relay = f"   {held}: relay first, then add --relayed" if held else ""
-        print(f"  {THIS_SCRIPT} {name}   # [{task}] quiet {age(since, now)}{relay}")
+        print(f"  {THIS_SCRIPT} {shlex.quote(name)}   # [{one_line(task)}] quiet {age(since, now)}{relay}")
     print("Each keeps its worktree, branch and item in the notes. Resume one with --resume <agent> "
           "when a review, an answer or a check result arrives for it. A Codex one without a codex.session label is "
           "resumed with `codex resume` in its folder.")
@@ -144,7 +147,7 @@ def refuse_unrelayed(herd: fleet.Fleet, domain: str, agent: dict, name: str, *, 
     held = []
     items = inbox_state.inbox_items(agent) if inbox_enabled else []
     if items:
-        held += [f"{name}'s inbox holds {counted(sum(count for count, _ in items), 'item')}:", *(f"  {line}" for _, line in items)]
+        held += [f"{name}'s inbox holds {counted(sum(count for count, _ in items), 'item')}:", *(f"  {one_line(line, 300)}" for _, line in items)]
     held += report_holds(herd, domain, agent, name)[1]
     if held:
         listed = "\n".join(held)
@@ -152,6 +155,16 @@ def refuse_unrelayed(herd: fleet.Fleet, domain: str, agent: dict, name: str, *, 
         raise Refused(f"{listed}\nRelay each question, task and finding to the user {where}, leave a note "
                       "for the owner of a finding outside your domain, or close the ones already settled, then "
                       "pass --relayed")
+
+
+def write_record(path: Path, record: dict) -> None:
+    """The record holds what the terminal showed, so only the user can read it."""
+    path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(path.parent, 0o700)
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(descriptor, "w", encoding="utf-8") as opened:
+        os.fchmod(opened.fileno(), 0o600)
+        opened.write(json.dumps(record, indent=1))
 
 
 def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: bool, end_now: bool) -> int:
@@ -203,8 +216,7 @@ def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: 
         raise CheckError(f"no session id found for {name}, so it could not be resumed. To end it anyway, run "
                          f"`hc kill {agent['address']}`, then `hc rm {agent['address']}`")
     path = fleet.ended_record_path(record["session"])
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(record, indent=1))
+    write_record(path, record)
     try:
         fleet.end_terminal(agent["address"])
     except CheckError as error:
@@ -213,7 +225,7 @@ def end(herd: fleet.Fleet, domain: str, target: str, now: dt.datetime, relayed: 
             raise CheckError(f"{name} still runs, so it was not ended: {error}")
         print(f"{name}'s session ended, but its terminal record stayed: {error}")
     assignments.remove_assignment(record["session"], expected_address=agent["address"])
-    stopped = f" Its leftover tasks stopped with it ({agent['still_running']})." if agent.get("still_running") else ""
+    stopped = f" Its leftover tasks stopped with it ({one_line(agent['still_running'])})." if agent.get("still_running") else ""
     if agent.get("program") != fleet.CODEX or record["codex_session"]:
         how_to_resume = f"\n  {THIS_SCRIPT} --resume {name}"
     elif record["session_made_by_fleet"]:

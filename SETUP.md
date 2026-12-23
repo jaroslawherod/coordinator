@@ -43,10 +43,13 @@ Herdr's installer, read it, and tell them in two lines what it does before
 running it:
 
 ```sh
-curl -fsSL https://releases.herdr.dev/app/install.sh -o /tmp/herdr-install.sh
-cat /tmp/herdr-install.sh
-sh /tmp/herdr-install.sh
+mktemp
+curl -fsSL https://releases.herdr.dev/app/install.sh -o <the path mktemp printed>
+cat <that path>
+sh <that path>
 ```
+
+If Herdr publishes a checksum for the script, compare it before running.
 
 It installs the app, into `~/Applications` on macOS, and herdr-core with
 its `hc` command into `~/.local/bin` when no herdr-core is installed. It
@@ -67,11 +70,13 @@ offers to install it when it opens.
 ## 3. The coordinator skills
 
 ```sh
-git clone https://github.com/petekp/coordinator.git ~/src/coordinator
+git clone https://github.com/jaroslawherod/coordinator.git ~/src/coordinator
 ~/src/coordinator/install.sh
 ```
 
-Ask before using another folder than `~/src/coordinator`. The install links
+Skip the clone when the folder already holds one whose `origin` is
+`jaroslawherod/coordinator`, a fork of `petekp/coordinator`. When its
+`origin` is another repo, tell them and ask. Ask before using another folder than `~/src/coordinator`. The install links
 the skills into `~/.claude/skills` and `~/.agents/skills`, so the clone must
 stay where it is. Show them the script's output. It lists anything still
 missing.
@@ -213,6 +218,9 @@ claude plugin marketplace add petekp/inbox
 claude plugin install inbox@inbox
 ```
 
+Tell them first that this is a separate third-party plugin, installed
+unpinned: they get its latest version.
+
 It takes effect in new Claude Code sessions, and in open ones after
 `/reload-plugins`. Inside the Herdr app, the first `/inbox` offers to
 install its Herdr panel: tell them to press Install.
@@ -232,7 +240,9 @@ If they do:
    and read. They run `git` in each space's folder, `hc machine ls` every
    15 seconds, and `hc label` to store each agent's color. They watch each
    local repo's git folder, and load icons from Herdr's own
-   `workspace-chrome` mod. The top row fetches one small file from this
+   `workspace-chrome` mod. The board reads `coordinator-board.json`, and on
+   their click runs `gh pr view`, `git remote get-url origin` and `hc send`. It stays empty until a
+   coordinator writes that file as `herdr/BOARD.md` describes. The top row fetches one small file from this
    repo on GitHub once a day, to say when a newer version of the layout
    exists. Ask whether to keep that check. On a no, set
    `CHECK_FOR_UPDATES` to `false` in the copied top-row mod's `main.js`,
@@ -258,7 +268,7 @@ If they do:
 
 The files are copies, so `git pull` does not update them. When the top row
 says a newer version exists, follow "Updating" in `herdr/RECIPE.md`. It
-keeps the files they edited.
+asks before it replaces or copies any code.
 
 ## 6. Check it all
 
